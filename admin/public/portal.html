@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AutoWD — Portal Toko</title>
+  <link rel="stylesheet" href="/assets/css/app.css" />
+</head>
+<body>
+  <div id="login" class="login-wrap">
+    <form class="login-card" id="login-form">
+      <div class="brand" style="margin-bottom:16px">
+        <div class="mark">WD</div>
+        <div>
+          <h1>Portal AutoWD</h1>
+          <p>History withdrawal toko Anda</p>
+        </div>
+      </div>
+      <div class="field"><label>Username portal</label><input id="lu" autocomplete="username" required /></div>
+      <div class="field"><label>Password</label><input id="lp" type="password" autocomplete="current-password" required /></div>
+      <div class="field">
+        <label>Captcha</label>
+        <div class="captcha-row">
+          <div class="svg" id="captcha-svg"></div>
+          <button type="button" class="btn secondary" id="captcha-refresh">Ganti</button>
+        </div>
+        <input id="lc" inputmode="numeric" maxlength="5" required placeholder="5 digit" style="margin-top:8px" />
+        <input type="hidden" id="cid" />
+      </div>
+      <button class="btn" style="width:100%;margin-top:8px">Masuk</button>
+      <div class="err" id="login-err"></div>
+    </form>
+  </div>
+
+  <div id="app" class="shell hidden">
+    <div class="topbar">
+      <div class="brand">
+        <div class="mark">WD</div>
+        <div>
+          <h1 id="shop-name">Toko</h1>
+          <p id="shop-meta" class="muted">—</p>
+        </div>
+      </div>
+      <button class="btn secondary" id="logout">Keluar</button>
+    </div>
+
+    <div class="toolbar">
+      <select id="filter-status">
+        <option value="">Semua status</option>
+        <option value="pending">Pending</option>
+        <option value="0">Pending (0)</option>
+        <option value="1">Approved</option>
+        <option value="2">Rejected</option>
+      </select>
+      <button class="btn secondary" id="refresh">Refresh</button>
+    </div>
+
+    <div class="card" style="overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Waktu</th><th>Member</th><th>Nominal</th><th>Tujuan</th><th>Status</th><th>Trx</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/assets/js/portal.js"></script>
+</body>
+</html>

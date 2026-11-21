@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+admin/data/
+data/*.db
+data/*.json
+data/workers/
+*.log
+.DS_Store
+Thumbs.db

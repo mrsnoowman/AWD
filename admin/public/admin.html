@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AutoWD — Admin</title>
+  <link rel="stylesheet" href="/assets/css/app.css" />
+</head>
+<body>
+  <div id="login" class="login-wrap">
+    <form class="login-card" id="login-form">
+      <div class="brand" style="margin-bottom:16px">
+        <div class="mark">AW</div>
+        <div>
+          <h1>AutoWD Admin</h1>
+          <p>Kelola bot & toko withdrawal</p>
+        </div>
+      </div>
+      <div class="field"><label>Username</label><input id="lu" autocomplete="username" required /></div>
+      <div class="field"><label>Password</label><input id="lp" type="password" autocomplete="current-password" required /></div>
+      <div class="field">
+        <label>Captcha</label>
+        <div class="captcha-row">
+          <div class="svg" id="captcha-svg"></div>
+          <button type="button" class="btn secondary" id="captcha-refresh">Ganti</button>
+        </div>
+        <input id="lc" inputmode="numeric" maxlength="5" placeholder="5 digit" required style="margin-top:8px" />
+        <input type="hidden" id="cid" />
+      </div>
+      <button class="btn" style="width:100%;margin-top:8px">Masuk</button>
+      <div class="err" id="login-err"></div>
+    </form>
+  </div>
+
+  <div id="app" class="shell hidden">
+    <div class="topbar">
+      <div class="brand">
+        <div class="mark">AW</div>
+        <div>
+          <h1>AutoWD Admin</h1>
+          <p>Auto Withdraw · panel + bot</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a class="btn secondary" href="/portal/" target="_blank">Portal toko</a>
+        <button class="btn secondary" id="logout">Keluar</button>
+      </div>
+    </div>
+
+    <div class="grid stats" id="stats"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="clients">Toko</button>
+      <button class="tab" data-tab="bots">Bot Telegram</button>
+      <button class="tab" data-tab="history">History WD</button>
+    </div>
+
+    <section id="tab-clients">
+      <div class="toolbar">
+        <button class="btn" id="btn-new-client">+ Toko baru</button>
+        <span class="muted">Setiap toko dapat user portal untuk lihat history WD sendiri.</span>
+      </div>
+      <div class="card" style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Toko</th><th>Panel</th><th>Portal</th><th class="hide-sm">Bot</th><th>Status</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="clients-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-bots" class="hidden">
+      <div class="toolbar"><button class="btn" id="btn-new-bot">+ Bot</button></div>
+      <div class="card" style="overflow:auto">
+        <table>
+          <thead><tr><th>Nama</th><th>Username</th><th>Token</th><th>Status</th><th></th></tr></thead>
+          <tbody id="bots-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-history" class="hidden">
+      <div class="toolbar">
+        <select id="hist-client"></select>
+        <button class="btn secondary" id="hist-refresh">Refresh</button>
+      </div>
+      <div class="card" style="overflow:auto">
+        <table>
+          <thead>
+            <tr><th>Waktu</th><th>Member</th><th>Nominal</th><th>Bank</th><th>Status</th><th>Trx</th></tr>
+          </thead>
+          <tbody id="hist-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="modal" class="modal-bg hidden">
+    <div class="modal">
+      <h3 id="modal-title">Form</h3>
+      <div id="modal-body" class="form-grid"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+        <button class="btn secondary" id="modal-cancel">Batal</button>
+        <button class="btn" id="modal-save">Simpan</button>
+      </div>
+      <div class="err" id="modal-err"></div>
+      <pre class="okmsg mono" id="modal-ok" style="white-space:pre-wrap"></pre>
+    </div>
+  </div>
+
+  <script src="/assets/js/admin.js"></script>
+</body>
+</html>
