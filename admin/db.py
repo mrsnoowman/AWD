@@ -35,7 +35,7 @@ def _ticket_amounts(message: str) -> tuple[int | None, int | None]:
 
 
 _PP_FAIL_STATUSES = {40, 43, 45, 46, 47, 50, 52, 55}
-_MANUAL_CREDIT_NOTE = "Saldo sudah masuk (TF manual)."
+_MANUAL_CREDIT_NOTE = "Saldo masuk (TF manual)."
 
 
 def _deposit_status_int(status: Any) -> int | None:
@@ -1768,7 +1768,7 @@ class Store:
                        message=?,
                        updated_at=?
                    WHERE client_id=? AND refid=?""",
-                ("Saldo sudah masuk", new_msg[:2000], now, cid, ref),
+                ("Saldo masuk", new_msg[:2000], now, cid, ref),
             )
             updated = con.execute(
                 """SELECT refid, amount, status, status_desc, message, saldo_after, created_at, updated_at

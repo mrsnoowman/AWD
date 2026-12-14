@@ -1237,7 +1237,7 @@
       || n === 20
       || /ditambahkan/i.test(msg)
       || /saldo sudah masuk/i.test(msg);
-    if (credited) return { label: "Saldo sudah masuk", tone: "ok", kind: "in" };
+    if (credited) return { label: "Saldo masuk", tone: "ok", kind: "in" };
     if ([40, 43, 45, 46, 47, 50, 52, 55].includes(n)) return { label: "Gagal", tone: "danger", kind: "fail" };
     if (/kadaluarsa/i.test(msg) && !/sebelum tiket kadaluarsa/i.test(msg)) return { label: "Kadaluarsa", tone: "danger", kind: "fail" };
     return { label: "Menunggu TF", tone: "warn", kind: "wait" };
@@ -2788,8 +2788,8 @@
       return;
     }
     const ok = await askConfirm({
-      title: "Tandai saldo sudah masuk?",
-      message: `${waiting.length} tiket menunggu TF akan ditandai saldo sudah masuk.`,
+      title: "Tandai Saldo masuk?",
+      message: `${waiting.length} tiket menunggu TF akan ditandai Saldo masuk.`,
       note: "Pakai ini untuk tiket yang sudah ditransfer manual karena gangguan PermataPay.",
       okLabel: "Ya, tandai masuk",
       icon: "badge-check",
@@ -2802,7 +2802,7 @@
         body: JSON.stringify({ client_id: ppClientId }),
       });
       const n = Number(data.updated || 0);
-      toast(n ? `${n} tiket ditandai saldo sudah masuk` : "Tidak ada tiket yang diubah");
+      toast(n ? `${n} tiket ditandai Saldo masuk` : "Tidak ada tiket yang diubah");
       await loadAdminDeposits();
     } catch (e) {
       toast(e.message || "Gagal menandai deposit", "err");

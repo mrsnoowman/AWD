@@ -1781,7 +1781,7 @@
       || n === 20
       || /ditambahkan/i.test(msg)
       || /saldo sudah masuk/i.test(msg);
-    if (credited) return { label: "Saldo sudah masuk", tone: "ok", kind: "in" };
+    if (credited) return { label: "Saldo masuk", tone: "ok", kind: "in" };
     if ([40, 43, 45, 46, 47, 50, 52, 55].includes(n)) return { label: "Gagal", tone: "danger", kind: "fail" };
     if (/kadaluarsa/i.test(msg) && !/sebelum tiket kadaluarsa/i.test(msg)) return { label: "Kadaluarsa", tone: "danger", kind: "fail" };
     return { label: "Menunggu TF", tone: "warn", kind: "wait" };
