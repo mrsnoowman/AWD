@@ -1236,7 +1236,6 @@
     if (pinRejected) return { label: "Gagal", tone: "danger", kind: "fail" };
     const credited =
       it?.saldo_after != null
-      || n === 20
       || /ditambahkan/i.test(msg)
       || /saldo sudah masuk/i.test(msg);
     if (credited) return { label: "Saldo masuk", tone: "ok", kind: "in" };
