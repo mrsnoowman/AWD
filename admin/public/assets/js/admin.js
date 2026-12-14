@@ -1232,6 +1232,8 @@
   function depositView(it) {
     const msg = String(it?.message || "");
     const n = Number(it?.status);
+    const pinRejected = /pin\s+yang\s+anda\s+masukkan\s+salah/i.test(msg);
+    if (pinRejected) return { label: "Gagal", tone: "danger", kind: "fail" };
     const credited =
       it?.saldo_after != null
       || n === 20
