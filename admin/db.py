@@ -34,6 +34,64 @@ def _ticket_amounts(message: str) -> tuple[int | None, int | None]:
     return added, saldo_after
 
 
+_PP_FAIL_STATUSES = {40, 43, 45, 46, 47, 50, 52, 55}
+_MANUAL_CREDIT_NOTE = "Saldo sudah masuk (TF manual)."
+
+
+def _deposit_status_int(status: Any) -> int | None:
+    if status is None:
+        return None
+    text = str(status).strip()
+    if not text or not text.lstrip("-").isdigit():
+        return None
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def _deposit_is_credited(
+    *,
+    status: Any = None,
+    message: str = "",
+    saldo_after: Any = None,
+) -> bool:
+    msg = str(message or "")
+    if saldo_after is not None and str(saldo_after).strip() != "":
+        return True
+    st = _deposit_status_int(status)
+    if st == 20:
+        return True
+    if re.search(r"ditambahkan", msg, re.I):
+        return True
+    if re.search(r"saldo sudah masuk", msg, re.I):
+        return True
+    return False
+
+
+def _deposit_is_failed(*, status: Any = None, message: str = "") -> bool:
+    st = _deposit_status_int(status)
+    if st in _PP_FAIL_STATUSES:
+        return True
+    msg = str(message or "")
+    if re.search(r"kadaluarsa", msg, re.I) and not re.search(r"sebelum tiket kadaluarsa", msg, re.I):
+        return True
+    return False
+
+
+def _deposit_is_waiting(
+    *,
+    status: Any = None,
+    message: str = "",
+    saldo_after: Any = None,
+) -> bool:
+    if _deposit_is_credited(status=status, message=message, saldo_after=saldo_after):
+        return False
+    if _deposit_is_failed(status=status, message=message):
+        return False
+    return True
+
+
 def hash_secret(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
@@ -169,6 +227,7 @@ class Store:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
+        self._migrate_manual_deposit_credits()
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -304,6 +363,12 @@ class Store:
                 );
                 CREATE INDEX IF NOT EXISTS idx_portal_sessions_client ON portal_sessions(client_id);
                 CREATE INDEX IF NOT EXISTS idx_portal_sessions_seen ON portal_sessions(last_seen_at);
+
+                CREATE TABLE IF NOT EXISTS app_meta (
+                  key TEXT PRIMARY KEY,
+                  value TEXT NOT NULL DEFAULT '',
+                  updated_at TEXT NOT NULL
+                );
                 """
             )
             # migrations for existing DBs
@@ -399,6 +464,28 @@ class Store:
                          )
                      )"""
             )
+
+    def _get_meta(self, key: str) -> str:
+        with self.connect() as con:
+            row = con.execute("SELECT value FROM app_meta WHERE key=?", (key,)).fetchone()
+        return str(row["value"]) if row else ""
+
+    def _set_meta(self, key: str, value: str) -> None:
+        now = utc_now()
+        with self.connect() as con:
+            con.execute(
+                """INSERT INTO app_meta(key, value, updated_at) VALUES (?,?,?)
+                   ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at""",
+                (key, value, now),
+            )
+
+    def _migrate_manual_deposit_credits(self) -> None:
+        """Satu kali: tiket menunggu TF (gangguan PermataPay / TF manual) → saldo sudah masuk."""
+        flag = "pp_deposits_manual_settle_v1"
+        if self._get_meta(flag) == "1":
+            return
+        self.settle_waiting_pp_deposits()
+        self._set_meta(flag, "1")
 
     # ── bots ──────────────────────────────────────────────────
     def list_bots(self) -> list[dict[str, Any]]:
@@ -1638,6 +1725,100 @@ class Store:
                 (client_id, lim),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    def mark_pp_deposit_credited(
+        self,
+        client_id: str,
+        refid: str,
+        *,
+        note: str = _MANUAL_CREDIT_NOTE,
+    ) -> dict[str, Any] | None:
+        cid = (client_id or "").strip()
+        ref = (refid or "").strip()
+        if not cid or not ref:
+            return None
+        now = utc_now()
+        msg_note = (note or _MANUAL_CREDIT_NOTE).strip() or _MANUAL_CREDIT_NOTE
+        with self.connect() as con:
+            row = con.execute(
+                """SELECT refid, amount, status, status_desc, message, saldo_after, created_at, updated_at
+                   FROM pp_deposits WHERE client_id=? AND refid=?""",
+                (cid, ref),
+            ).fetchone()
+            if not row:
+                return None
+            current = dict(row)
+            if _deposit_is_credited(
+                status=current.get("status"),
+                message=str(current.get("message") or ""),
+                saldo_after=current.get("saldo_after"),
+            ):
+                return current
+            old_msg = str(current.get("message") or "").strip()
+            if msg_note.lower() in old_msg.lower():
+                new_msg = old_msg
+            elif old_msg:
+                new_msg = f"{old_msg} | {msg_note}"
+            else:
+                new_msg = msg_note
+            con.execute(
+                """UPDATE pp_deposits
+                   SET status=20,
+                       status_desc=?,
+                       message=?,
+                       updated_at=?
+                   WHERE client_id=? AND refid=?""",
+                ("Saldo sudah masuk", new_msg[:2000], now, cid, ref),
+            )
+            updated = con.execute(
+                """SELECT refid, amount, status, status_desc, message, saldo_after, created_at, updated_at
+                   FROM pp_deposits WHERE client_id=? AND refid=?""",
+                (cid, ref),
+            ).fetchone()
+        return dict(updated) if updated else None
+
+    def settle_waiting_pp_deposits(
+        self,
+        client_id: str | None = None,
+        *,
+        note: str = _MANUAL_CREDIT_NOTE,
+    ) -> dict[str, Any]:
+        """Tandai tiket menunggu TF sebagai saldo sudah masuk (TF manual / gangguan gateway)."""
+        cid = (client_id or "").strip()
+        with self.connect() as con:
+            if cid:
+                rows = con.execute(
+                    """SELECT client_id, refid, amount, status, status_desc, message, saldo_after
+                       FROM pp_deposits WHERE client_id=? ORDER BY id ASC""",
+                    (cid,),
+                ).fetchall()
+            else:
+                rows = con.execute(
+                    """SELECT client_id, refid, amount, status, status_desc, message, saldo_after
+                       FROM pp_deposits ORDER BY id ASC"""
+                ).fetchall()
+        updated_refs: list[str] = []
+        for row in rows:
+            item = dict(row)
+            if not _deposit_is_waiting(
+                status=item.get("status"),
+                message=str(item.get("message") or ""),
+                saldo_after=item.get("saldo_after"),
+            ):
+                continue
+            marked = self.mark_pp_deposit_credited(
+                str(item.get("client_id") or ""),
+                str(item.get("refid") or ""),
+                note=note,
+            )
+            if marked:
+                updated_refs.append(str(item.get("refid") or ""))
+        return {
+            "ok": True,
+            "updated": len(updated_refs),
+            "refids": updated_refs,
+            "client_id": cid or "",
+        }
 
     def backfill_deposits(self, client_id: str) -> None:
         member = ""

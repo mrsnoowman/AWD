@@ -1231,9 +1231,13 @@
 
   function depositView(it) {
     const msg = String(it?.message || "");
-    const credited = it?.saldo_after != null || /ditambahkan/i.test(msg);
-    if (credited) return { label: "Saldo masuk", tone: "ok", kind: "in" };
     const n = Number(it?.status);
+    const credited =
+      it?.saldo_after != null
+      || n === 20
+      || /ditambahkan/i.test(msg)
+      || /saldo sudah masuk/i.test(msg);
+    if (credited) return { label: "Saldo sudah masuk", tone: "ok", kind: "in" };
     if ([40, 43, 45, 46, 47, 50, 52, 55].includes(n)) return { label: "Gagal", tone: "danger", kind: "fail" };
     if (/kadaluarsa/i.test(msg) && !/sebelum tiket kadaluarsa/i.test(msg)) return { label: "Kadaluarsa", tone: "danger", kind: "fail" };
     return { label: "Menunggu TF", tone: "warn", kind: "wait" };
@@ -2773,6 +2777,37 @@
   });
 
   $("#pp-dep-hist-refresh")?.addEventListener("click", () => loadAdminDeposits());
+  $("#pp-dep-hist-settle")?.addEventListener("click", async () => {
+    if (!ppClientId) {
+      toast("Pilih toko dulu", "err");
+      return;
+    }
+    const waiting = depItems.filter((it) => depositView(it).kind === "wait");
+    if (!waiting.length) {
+      toast("Tidak ada tiket menunggu TF");
+      return;
+    }
+    const ok = await askConfirm({
+      title: "Tandai saldo sudah masuk?",
+      message: `${waiting.length} tiket menunggu TF akan ditandai saldo sudah masuk.`,
+      note: "Pakai ini untuk tiket yang sudah ditransfer manual karena gangguan PermataPay.",
+      okLabel: "Ya, tandai masuk",
+      icon: "badge-check",
+      okIcon: "check",
+    });
+    if (!ok) return;
+    try {
+      const data = await api("/api/admin/deposits/settle-waiting", {
+        method: "POST",
+        body: JSON.stringify({ client_id: ppClientId }),
+      });
+      const n = Number(data.updated || 0);
+      toast(n ? `${n} tiket ditandai saldo sudah masuk` : "Tidak ada tiket yang diubah");
+      await loadAdminDeposits();
+    } catch (e) {
+      toast(e.message || "Gagal menandai deposit", "err");
+    }
+  });
   $("#pp-hist-refresh")?.addEventListener("click", () => {
     loadPpHistory();
     loadPpWebhooks();

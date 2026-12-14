@@ -600,6 +600,9 @@
               <label for="pp-store-deposits">Toko</label>
               <select id="pp-store-deposits" class="input-style awd-select pp-store-select"></select>
             </div>
+            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-settle" title="Tandai tiket menunggu sebagai saldo sudah masuk">
+              <i data-lucide="badge-check"></i><span class="btn-label">Saldo masuk</span>
+            </button>
             <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-refresh" title="Muat ulang">
               <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
             </button>
@@ -639,7 +642,7 @@
                     <i data-lucide="list-filter"></i>
                     <select id="dep-status" class="hist-select">
                       <option value="">Semua status</option>
-                      <option value="in">Saldo masuk</option>
+                      <option value="in">Saldo sudah masuk</option>
                       <option value="wait">Menunggu</option>
                       <option value="fail">Gagal</option>
                     </select>
@@ -916,6 +919,6 @@ LICENSE_SERVER_URL=http://127.0.0.1:8091</pre>
   <div id="live-host" class="live-host" aria-live="polite"></div>
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <script src="/assets/js/awd-select.js?v=1"></script>
-  <script src="/assets/js/admin.js?v=79"></script>
+  <script src="/assets/js/admin.js?v=80"></script>
 </body>
 </html>

@@ -1198,6 +1198,28 @@ def api_admin_deposits(client_id: str = "", limit: int = 50, _: None = Depends(r
     return _public_deposits(cid, limit)
 
 
+class DepositSettleBody(BaseModel):
+    client_id: str = Field(min_length=1)
+    refid: str = ""
+
+
+@app.post("/api/admin/deposits/settle-waiting")
+def api_admin_deposits_settle_waiting(body: DepositSettleBody, _: None = Depends(require_admin)):
+    """Tandai tiket menunggu TF sebagai saldo sudah masuk (TF manual)."""
+    cid = (body.client_id or "").strip()
+    if not cid:
+        raise HTTPException(400, "Pilih toko")
+    if not store.get_client(cid):
+        raise HTTPException(404, "Toko tidak ditemukan")
+    ref = (body.refid or "").strip()
+    if ref:
+        marked = store.mark_pp_deposit_credited(cid, ref)
+        if not marked:
+            raise HTTPException(404, "Tiket deposit tidak ditemukan")
+        return {"ok": True, "updated": 1, "refids": [ref], "item": marked}
+    return store.settle_waiting_pp_deposits(cid)
+
+
 @app.post("/api/h2h/webhook")
 @app.post("/api/permatapay/webhook")  # alias lama
 async def api_h2h_webhook(request: Request):
