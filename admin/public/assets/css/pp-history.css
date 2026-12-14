@@ -1,0 +1,137 @@
+/* Riwayat TF — kolom rapi (TrxID chip, waktu, produk, nominal) */
+
+.pp-trx-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  background: rgba(34, 211, 238, 0.08);
+  color: inherit;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pp-trx-id:hover {
+  background: rgba(34, 211, 238, 0.16);
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.pp-trx-id i,
+.pp-trx-id svg {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  opacity: 0.55;
+}
+
+.pp-trx-id span {
+  min-width: 0;
+  text-align: left;
+  word-break: break-all;
+}
+
+.pp-hist-when {
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.pp-hist-date {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.pp-hist-time {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pp-prod strong {
+  display: block;
+  font-weight: 600;
+}
+
+.pp-prod small {
+  display: block;
+  margin-top: 2px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.pp-dest {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.pp-tf-user {
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pp-tf-dest {
+  min-width: 168px;
+  line-height: 1.25;
+}
+
+.pp-tf-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pp-tf-bank {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.62;
+}
+
+.pp-tf-rek {
+  margin-top: 1px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.awd-portal .portal-toolbar-right.hist-filters,
+.awd-admin .portal-toolbar-right.hist-filters,
+.awd-portal .ptb-dt-right.portal-toolbar-right.hist-filters,
+.awd-admin .ptb-dt-right.portal-toolbar-right.hist-filters {
+  flex-wrap: wrap !important;
+  row-gap: 8px;
+  max-width: 100%;
+}
+
+.hist-filters .hist-date {
+  width: 148px;
+  min-width: 140px;
+  flex: 0 0 auto;
+}
+
+.pp-num,
+td.pp-num {
+  text-align: right;
+  white-space: nowrap;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Header kolom nominal: tetap gaya header tabel, hanya rata kanan */
+th.pp-num {
+  font-family: inherit;
+  font-weight: inherit;
+  font-variant-numeric: normal;
+}

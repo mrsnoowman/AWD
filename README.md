@@ -4,18 +4,20 @@ Sistem **Auto Withdraw**: panel admin + bot Telegram yang login ke panel admin t
 
 ## Komponen
 
-1. **Admin panel** (`/admin/`) — kelola bot Telegram & toko (kredensial panel admin)
-2. **Portal toko** (`/portal/`) — tiap toko dapat user sendiri untuk melihat history WD-nya
-3. **Worker bot** — login ke panel admin toko, poll pending withdraw, notif Telegram, simpan history ke admin
+1. **Manage panel** (path rahasia, default `/awd-manage/`) — kelola toko
+2. **Portal toko** (`/portal/`) — history WD, Approve/Reject, setting Auto WD
+3. **Worker** — login ke panel admin toko, poll WD, Auto WD / aksi portal (Telegram **opsional**)
+
+Path UI manage diubah lewat `ADMIN_UI_PATH` di `.env`. Root `/` → portal; `/admin` sengaja 404.
 
 ## Alur setup
 
-1. Jalankan admin
-2. **Bot Telegram** → tambah bot (token BotFather)
-3. **Toko baru** → pilih bot + isi URL/user/pass panel admin + Chat ID Telegram  
+1. Jalankan manage panel
+2. **Toko baru** → isi URL/user/pass panel admin (bot Telegram boleh kosong)  
    → dapat `CLIENT_ID`, `CLIENT_KEY`, plus **username/password portal**
-4. Worker `.env` hanya butuh ID + Key + license server
-5. Pemilik toko login ke `/portal/` untuk lihat history WD
+3. Worker `.env` hanya butuh ID + Key + license server
+4. Pemilik toko login `/portal/` — Approve/Reject atau aktifkan Auto WD
+5. (Opsional nanti) sambungkan bot Telegram di menu Bots
 
 ## Jalankan admin
 
@@ -24,7 +26,7 @@ cd C:\MrSnowman\AutoWDBot
 .\start-admin.ps1
 ```
 
-- Admin: http://127.0.0.1:8091/admin/  (`admin` / `password`)
+- Admin: http://127.0.0.1:8091/awd-manage/  (`admin` / `password`) — ubah path di `ADMIN_UI_PATH`
 - Portal: http://127.0.0.1:8091/portal/
 
 ## Jalankan worker
@@ -43,14 +45,33 @@ LOG_LEVEL=INFO
 .\start-worker.ps1
 ```
 
+## Auto WD + PermataPay
+
+Alur transfer rekening tujuan (H2H [PermataPay](https://permatapay.com/docs)):
+
+| Kondisi | Perilaku |
+| --- | --- |
+| Nominal **dalam** min–max Auto WD | Worker **TF** ke rek tujuan → setelah sukses **approve** di panel |
+| Nominal **di atas** max | Tunggu **Approve** di portal → worker **TF** → approve panel |
+| Reject di portal | Reject di panel (tanpa TF) |
+
+Isi di `.env`:
+
+```env
+PERMATAPAY_USERNAME=...
+PERMATAPAY_APIKEY=...
+PERMATAPAY_MEMBER_ID=...
+PERMATAPAY_PIN=...
+PERMATAPAY_PASSWORD=...
+```
+
+Webhook (opsional, daftarkan ke PermataPay): `POST http://<host>:8091/api/permatapay/webhook`
+
+IP public server harus di-whitelist di akun PermataPay.
+
 ## Scope saat ini
 
-- Poll **withdraw** saja (belum auto-approve)
-- Notifikasi Telegram + `/pending`
-- History WD tersimpan per toko (admin & portal)
-- Vendor panel: **idnpaito / agwl / monaco** (PIN via notes `PIN 1111`)
-
-## Berikutnya (belum)
-
-- Auto approve / reject WD dari Telegram
-- Vendor panel lain (GGEngine, dll)
+- Poll withdraw + Auto WD (TF PermataPay + approve panel)
+- Portal Approve/Reject
+- History WD per toko
+- Vendor panel: **ggengine**, **idnpaito / agwl / monaco**

@@ -2,71 +2,1056 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AutoWD — Portal Toko</title>
-  <link rel="stylesheet" href="/assets/css/app.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="theme-color" content="#0a0e15" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f7fa" media="(prefers-color-scheme: light)" />
+  <title>JAMURAWD — Portal Toko</title>
+  <link rel="icon" href="/assets/img/jamurawd.png" type="image/png" />
+  <script>
+    (function() {
+      var t = localStorage.getItem('awd_portal_theme') || 'dark';
+      if (t === 'dark') document.documentElement.classList.add('dark');
+      var s = localStorage.getItem('awd_portal_sidebar') || 'expanded';
+      if (s === 'collapsed') document.documentElement.classList.add('sidebar-collapsed');
+      if (!localStorage.getItem('awd_portal_token')) {
+        document.documentElement.classList.add('cb-unauth');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.css?v=4">
+  <link rel="stylesheet" href="/assets/css/admin-extra.css?v=6">
+  <link rel="stylesheet" href="/assets/css/awd-extra.css?v=78">
+  <link rel="stylesheet" href="/assets/css/pp-history.css?v=7">
+  <link rel="stylesheet" href="/assets/css/pp-receipt.css?v=9">
 </head>
-<body>
-  <div id="login" class="login-wrap">
-    <form class="login-card" id="login-form">
-      <div class="brand" style="margin-bottom:16px">
-        <div class="mark">WD</div>
-        <div>
-          <h1>Portal AutoWD</h1>
-          <p>History withdrawal toko Anda</p>
+<body class="ptb-admin awd-portal">
+
+  <div id="login-screen" class="login-screen" aria-hidden="true">
+    <div class="login-bg"></div>
+    <button id="login-theme-toggle" class="login-theme-btn" type="button" title="Toggle theme">
+      <i data-lucide="moon-star" class="lucide-thin theme-icon-dark"></i>
+      <i data-lucide="sun-medium" class="lucide-thin theme-icon-light hidden"></i>
+    </button>
+    <main class="login-card" role="main">
+      <div class="login-brand">
+        <div class="login-mark jamur-logo"><img src="/assets/img/jamurawd.png" alt="JAMURAWD" /></div>
+        <div class="login-brand-text">
+          <div class="login-brand-name">Portal JAMURAWD</div>
+          <div class="login-brand-sub">History & kontrol withdraw toko</div>
         </div>
       </div>
-      <div class="field"><label>Username portal</label><input id="lu" autocomplete="username" required /></div>
-      <div class="field"><label>Password</label><input id="lp" type="password" autocomplete="current-password" required /></div>
-      <div class="field">
-        <label>Captcha</label>
-        <div class="captcha-row">
-          <div class="svg" id="captcha-svg"></div>
-          <button type="button" class="btn secondary" id="captcha-refresh">Ganti</button>
+      <form id="login-form" class="login-form" autocomplete="on" novalidate>
+        <div class="login-field">
+          <label for="login-username">Username portal</label>
+          <div class="login-input-wrap">
+            <i data-lucide="user-round" class="login-input-icon lucide-thin"></i>
+            <input id="login-username" type="text" autocomplete="username" required class="login-input" spellcheck="false" placeholder="Masukkan username portal" />
+          </div>
         </div>
-        <input id="lc" inputmode="numeric" maxlength="5" required placeholder="5 digit" style="margin-top:8px" />
-        <input type="hidden" id="cid" />
-      </div>
-      <button class="btn" style="width:100%;margin-top:8px">Masuk</button>
-      <div class="err" id="login-err"></div>
-    </form>
+        <div class="login-field">
+          <label for="login-password">Password</label>
+          <div class="login-input-wrap">
+            <i data-lucide="lock-keyhole" class="login-input-icon lucide-thin"></i>
+            <input id="login-password" type="password" autocomplete="current-password" required class="login-input login-input-secret" placeholder="Masukkan password" />
+            <button type="button" id="login-toggle-pw" class="pw-reveal-btn">
+              <i data-lucide="eye" class="lucide-thin pw-icon-show"></i>
+              <i data-lucide="eye-off" class="lucide-thin pw-icon-hide hidden"></i>
+            </button>
+          </div>
+        </div>
+        <div class="login-field login-captcha-field">
+          <div class="login-label-row">
+            <label for="login-captcha-0">Captcha</label>
+            <button type="button" id="login-captcha-refresh" class="login-captcha-refresh">
+              <i data-lucide="refresh-cw" class="lucide-thin"></i><span>Ganti kode</span>
+            </button>
+          </div>
+          <div class="login-captcha-unit">
+            <div id="login-captcha-svg" class="login-captcha-svg"></div>
+            <input type="hidden" id="login-captcha-id" value="" />
+            <div class="login-captcha-digits" id="login-captcha-digits">
+              <input id="login-captcha-0" class="login-captcha-digit" type="text" inputmode="numeric" maxlength="1" />
+              <input class="login-captcha-digit" type="text" inputmode="numeric" maxlength="1" />
+              <input class="login-captcha-digit" type="text" inputmode="numeric" maxlength="1" />
+              <input class="login-captcha-digit" type="text" inputmode="numeric" maxlength="1" />
+              <input class="login-captcha-digit" type="text" inputmode="numeric" maxlength="1" />
+            </div>
+          </div>
+        </div>
+        <div id="login-error" class="login-error hidden" role="alert">
+          <i data-lucide="alert-circle" class="w-3.5 h-3.5 lucide-thin"></i>
+          <span id="login-error-msg"></span>
+        </div>
+        <button type="submit" class="login-submit">
+          <span class="login-submit-label">Masuk</span>
+          <i data-lucide="arrow-right" class="w-4 h-4 lucide-thin"></i>
+        </button>
+      </form>
+      <a class="portal-guide-link" href="/panduan">Belum pernah pakai? Baca panduan</a>
+    </main>
   </div>
 
-  <div id="app" class="shell hidden">
-    <div class="topbar">
-      <div class="brand">
-        <div class="mark">WD</div>
-        <div>
-          <h1 id="shop-name">Toko</h1>
-          <p id="shop-meta" class="muted">—</p>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <div class="app-layout portal-layout">
+    <aside id="sidebar">
+      <div class="sb-brand">
+        <div class="brand-mark awd-mark jamur-logo"><img src="/assets/img/jamurawd.png" alt="" /></div>
+        <div class="sb-brand-text">
+          <div class="sb-brand-name">JAMURAWD</div>
+          <div class="sb-brand-sub">Portal Toko</div>
         </div>
       </div>
-      <button class="btn secondary" id="logout">Keluar</button>
-    </div>
+      <nav class="sb-nav">
+        <div class="sb-section-label">Withdraw</div>
+        <button type="button" class="sb-item is-on" data-section="dashboard">
+          <i data-lucide="layout-dashboard"></i><span class="sb-label">Dashboard</span>
+        </button>
+        <button type="button" class="sb-item" data-section="history">
+          <i data-lucide="history"></i><span class="sb-label">History WD</span>
+        </button>
+        <div class="sb-section-label sb-section-label--gap">Dana</div>
+        <button type="button" class="sb-item hidden" data-section="rekap" hidden>
+          <i data-lucide="pie-chart"></i><span class="sb-label">Rekap</span>
+        </button>
+        <button type="button" class="sb-item" data-section="saldo">
+          <i data-lucide="wallet"></i><span class="sb-label">Saldo</span>
+        </button>
+        <button type="button" class="sb-item" data-section="deposit">
+          <i data-lucide="circle-plus"></i><span class="sb-label">Deposit</span>
+        </button>
+        <button type="button" class="sb-item" data-section="riwayat-deposit">
+          <i data-lucide="tickets"></i><span class="sb-label">History Deposit</span>
+        </button>
+        <!-- manual-tf:start -->
+        <button type="button" class="sb-item" data-section="kirim">
+          <i data-lucide="send"></i><span class="sb-label">Kirim TF</span>
+        </button>
+        <!-- manual-tf:end -->
+        <button type="button" class="sb-item" data-section="riwayat-tf">
+          <i data-lucide="receipt"></i><span class="sb-label">History TF</span>
+        </button>
+        <div class="sb-section-label sb-section-label--gap">Akun</div>
+        <button type="button" class="sb-item" data-section="settings">
+          <i data-lucide="settings-2"></i><span class="sb-label">Pengaturan</span>
+        </button>
+        <a class="sb-item" href="/panduan">
+          <i data-lucide="book-open"></i><span class="sb-label">Panduan</span>
+        </a>
+      </nav>
+      <div class="sb-foot">
+        <div class="sb-user-card">
+          <div class="sb-user-row">
+            <span class="sb-user-avatar" id="sb-user-avatar">T</span>
+            <div class="sb-user-info sb-label">
+              <div class="sb-user-name" id="sb-username">toko</div>
+              <div class="sb-user-role">Pemilik toko</div>
+            </div>
+            <button type="button" class="sb-logout-btn" id="sb-logout" title="Logout">
+              <i data-lucide="log-out"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
 
-    <div class="toolbar">
-      <select id="filter-status">
-        <option value="">Semua status</option>
-        <option value="pending">Pending</option>
-        <option value="0">Pending (0)</option>
-        <option value="1">Approved</option>
-        <option value="2">Rejected</option>
-      </select>
-      <button class="btn secondary" id="refresh">Refresh</button>
-    </div>
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-menu" type="button" class="icon-btn ptb-menu-btn" title="Menu"><i data-lucide="menu"></i></button>
+          <button id="sidebar-collapse-toggle" type="button" class="icon-btn ptb-collapse-btn" title="Collapse sidebar">
+            <i data-lucide="panel-left" class="collapse-icon-expanded"></i>
+            <i data-lucide="panel-left-open" class="collapse-icon-collapsed hidden"></i>
+          </button>
+          <div class="page-heading">
+            <span class="page-title" id="topbar-title">Dashboard</span>
+            <span class="page-sep">·</span>
+            <span class="page-sub" id="topbar-sub">Ringkasan withdraw</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="portal-top-badges">
+            <span class="portal-badge portal-badge-shop" id="shop-name">Toko</span>
+            <span class="portal-badge portal-badge-host" id="shop-host">—</span>
+            <span class="portal-badge portal-badge-user" id="shop-user">@—</span>
+          </div>
+          <div class="portal-top-actions">
+            <button id="theme-toggle" type="button" class="portal-icon-badge" title="Ubah tema">
+              <i data-lucide="moon-star" class="theme-icon-dark"></i>
+              <i data-lucide="sun-medium" class="theme-icon-light hidden"></i>
+            </button>
+            <button id="btn-refresh" type="button" class="portal-icon-badge" title="Refresh">
+              <i data-lucide="refresh-cw"></i>
+            </button>
+            <button id="btn-logout" type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm portal-btn-responsive" title="Keluar">
+              <i data-lucide="log-out"></i><span class="btn-label">Keluar</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
-    <div class="card" style="overflow:auto">
-      <table>
-        <thead>
-          <tr>
-            <th>Waktu</th><th>Member</th><th>Nominal</th><th>Tujuan</th><th>Status</th><th>Trx</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
+      <main class="app-main portal-main">
+        <!-- DASHBOARD -->
+        <section id="sec-dashboard" class="section ptb-page portal-page">
+          <div class="portal-sec-head">
+            <div class="portal-sec-copy">
+              <h1 class="portal-sec-title">Ringkasan withdraw</h1>
+              <p class="portal-sec-sub">Rekap hanya withdraw yang disetujui atau ditolak lewat portal ini.</p>
+            </div>
+            <button type="button" id="btn-export" class="ptb-btn ptb-btn-ghost portal-btn-responsive" title="Export CSV">
+              <i data-lucide="download"></i><span class="btn-label">Export CSV</span>
+            </button>
+          </div>
+          <button type="button" class="portal-saldo-banner" data-goto="saldo">
+            <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+            <span class="portal-saldo-banner-copy">
+              <span class="portal-saldo-kicker">Saldo transfer toko ini</span>
+              <strong id="dash-saldo">Rp —</strong>
+            </span>
+            <span id="dash-saldo-meta" class="portal-saldo-pill">Memuat…</span>
+            <i data-lucide="chevron-right" class="portal-saldo-go" aria-hidden="true"></i>
+          </button>
+          <div id="kpi-row" class="portal-kpis" aria-live="polite"></div>
+          <div class="ptb-panel ptb-datatable portal-preview-panel">
+            <div class="ptb-dt-toolbar portal-toolbar">
+              <div class="ptb-dt-left">
+                <div class="ptb-panel-title"><i data-lucide="clock-3"></i><span>Pending terbaru</span></div>
+              </div>
+              <div class="ptb-dt-right portal-toolbar-right">
+                <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm portal-btn-responsive" data-goto="history" title="Lihat semua">
+                  <i data-lucide="arrow-right"></i><span class="btn-label">Lihat semua</span>
+                </button>
+              </div>
+            </div>
+            <div class="ptb-table-wrap portal-table-wrap">
+              <table class="ptb-table portal-table">
+                <thead>
+                  <tr>
+                    <th>Waktu</th><th>Member</th><th>Nominal</th><th>Tujuan</th><th>Status</th><th class="th-actions">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="preview-rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- HISTORY -->
+        <section id="sec-history" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">History withdraw</h1>
+              <p class="portal-sec-sub">Default hari ini. Urutan seperti panel. Saring bank/e-wallet, lalu multi-select untuk proses beberapa WD sekaligus.</p>
+            </div>
+          </div>
+          <div class="hist-deck">
+            <div class="hist-summary hist-summary--funds" id="rows-summary" aria-busy="true">
+              <div class="hist-stat hist-stat--money is-skel"><span>Saldo TF</span><strong>Rp —</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Pending</span><strong>—</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Approved</span><strong>—</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Rejected</span><strong>—</strong><small>Memuat…</small></div>
+              <div class="hist-stat hist-stat--money is-skel"><span>Total nominal</span><strong>Rp —</strong><small>Memuat…</small></div>
+            </div>
+            <div class="hist-controls hist-filter-card">
+              <section class="hist-filter-section">
+                <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
+                <div class="hist-filter-body hist-filter-body--stack">
+                  <div class="hist-range" data-range-group="wd">
+                    <button type="button" class="hist-chip is-on" data-range="today">Hari ini</button>
+                    <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
+                    <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
+                    <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
+                    <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
+                    <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
+                    <button type="button" class="hist-chip" data-range="custom">Rentang</button>
+                  </div>
+                  <div class="hist-custom hidden" data-range-custom="wd">
+                    <input id="filter-from" data-range-from="wd" class="input-style" type="date" title="Dari tanggal" />
+                    <span class="hist-custom-sep">sampai</span>
+                    <input id="filter-to" data-range-to="wd" class="input-style" type="date" title="Sampai tanggal" />
+                  </div>
+                </div>
+              </section>
+              <section class="hist-filter-section">
+                <header class="hist-filter-head"><i data-lucide="landmark"></i><span>Bank / e-wallet</span></header>
+                <div class="hist-filter-body hist-filter-body--chips">
+                  <div class="hist-bank-chips" id="wd-bank-chips"></div>
+                </div>
+              </section>
+              <section class="hist-filter-section hist-filter-section--last">
+                <header class="hist-filter-head"><i data-lucide="sliders-horizontal"></i><span>Status &amp; pencarian</span></header>
+                <div class="hist-fields">
+                  <label class="hist-field hist-field--select">
+                    <i data-lucide="list-filter"></i>
+                    <select id="filter-status" class="hist-select">
+                      <option value="pending" selected>Pending</option>
+                      <option value="">Semua status</option>
+                      <option value="processing">Diproses</option>
+                      <option value="approved">Approved</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </label>
+                  <label class="hist-field"><i data-lucide="search"></i><input id="filter-user" type="search" placeholder="Username" autocomplete="off" /></label>
+                  <label class="hist-field"><i data-lucide="credit-card"></i><input id="filter-rek" type="search" placeholder="No. rekening" autocomplete="off" /></label>
+                  <label class="hist-field"><i data-lucide="user"></i><input id="filter-name" type="search" placeholder="Nama rekening" autocomplete="off" /></label>
+                  <label class="hist-field"><i data-lucide="hash"></i><input id="filter-ref" type="search" placeholder="Trx / Ref" autocomplete="off" /></label>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div class="ptb-panel ptb-datatable portal-table-panel">
+            <div class="ptb-dt-toolbar portal-toolbar">
+              <div class="ptb-dt-left">
+                <div class="ptb-panel-title"><i data-lucide="table-2"></i><span>Transaksi</span></div>
+                <span id="rows-count" class="ptb-count">0</span>
+                <div class="wd-bulk-bar hidden" id="wd-bulk-bar">
+                  <span id="wd-bulk-count">0 dipilih</span>
+                  <button type="button" class="ptb-btn ptb-btn-primary ptb-btn-sm" id="wd-bulk-approve" title="Approve yang dipilih">
+                    <i data-lucide="check-check"></i><span class="btn-label">Approve</span>
+                  </button>
+                  <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm wd-bulk-reject" id="wd-bulk-reject" title="Reject yang dipilih">
+                    <i data-lucide="x"></i><span class="btn-label">Reject</span>
+                  </button>
+                  <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" id="wd-bulk-clear" title="Batal pilih">
+                    <i data-lucide="eraser"></i><span class="btn-label">Clear</span>
+                  </button>
+                </div>
+              </div>
+              <div class="ptb-dt-right">
+                <button type="button" id="btn-export-table" class="ptb-btn ptb-btn-ghost ptb-btn-sm portal-btn-responsive" title="Export CSV">
+                  <i data-lucide="file-down"></i><span class="btn-label">CSV</span>
+                </button>
+              </div>
+            </div>
+            <div class="ptb-table-wrap portal-table-wrap">
+              <table class="ptb-table portal-table">
+                <thead>
+                  <tr>
+                    <th class="th-check"><input type="checkbox" id="wd-check-all" title="Pilih semua pending di filter" /></th>
+                    <th>Waktu</th>
+                    <th>Member</th>
+                    <th>Nominal</th>
+                    <th>Tujuan</th>
+                    <th>Status</th>
+                    <th>Trx</th>
+                    <th class="th-actions">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- REKAP -->
+        <section id="sec-rekap" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">Rekap</h1>
+              <p class="portal-sec-sub">Deposit masuk, nominal yang terpakai, dan fee pada periode yang dipilih.</p>
+            </div>
+          </div>
+          <div class="hist-deck">
+            <div class="hist-controls hist-filter-card">
+              <section class="hist-filter-section">
+                <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
+                <div class="hist-filter-body hist-filter-body--stack">
+                  <div class="hist-range" data-range-group="rekap">
+                    <button type="button" class="hist-chip is-on" data-range="today">Hari ini</button>
+                    <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
+                    <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
+                    <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
+                    <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
+                    <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
+                    <button type="button" class="hist-chip" data-range="custom">Rentang</button>
+                  </div>
+                  <div class="hist-custom hidden" data-range-custom="rekap">
+                    <input data-range-from="rekap" class="input-style" type="date" title="Dari tanggal" />
+                    <span>sampai</span>
+                    <input data-range-to="rekap" class="input-style" type="date" title="Sampai tanggal" />
+                  </div>
+                </div>
+              </section>
+            </div>
+            <div class="hist-summary hist-summary--funds" id="rekap-summary" aria-busy="true">
+              <div class="hist-stat hist-stat--money is-skel"><span>Saldo sekarang</span><strong>Rp —</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Deposit masuk</span><strong>Rp —</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Menunggu</span><strong>Rp —</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Terpakai</span><strong>Rp —</strong><small>Memuat…</small></div>
+              <div class="hist-stat is-skel"><span>Fee</span><strong>Rp —</strong><small>Memuat…</small></div>
+              <div class="hist-stat hist-stat--money is-skel"><span>Total terpotong</span><strong>Rp —</strong><small>Memuat…</small></div>
+            </div>
+            <p class="rekap-note" id="rekap-note"></p>
+          </div>
+        </section>
+
+        <!-- SALDO -->
+        <section id="sec-saldo" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">Saldo</h1>
+              <p class="portal-sec-sub">Saldo dan akun transfer milik toko yang sedang login.</p>
+            </div>
+          </div>
+          <div class="awd-admin">
+            <div id="portal-pp-empty" class="pp-account-invite">
+              <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+              <div>
+                <h2>Akun belum dihubungkan</h2>
+                <p>Setiap toko memakai akun saldo sendiri. Saldo di sini tidak tercampur dengan toko lain.</p>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-primary" id="portal-pp-connect">
+                <i data-lucide="link"></i><span>Hubungkan akun</span>
+              </button>
+            </div>
+
+            <div id="portal-pp-ready" class="hidden">
+              <div class="pp-hero pp-saldo-board">
+                <div class="pp-hero-glow" aria-hidden="true"></div>
+                <div class="pp-saldo-main">
+                  <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+                  <div class="pp-hero-balance">
+                    <div class="pp-hero-kicker">Saldo toko ini</div>
+                    <div id="portal-pp-saldo" class="pp-hero-saldo">Rp —</div>
+                    <div class="pp-hero-foot">
+                      <span id="portal-pp-status-pill" class="pp-pill pp-pill--neutral">Belum dicek</span>
+                      <span id="portal-pp-meta" class="pp-hero-meta">Belum dicek</span>
+                    </div>
+                  </div>
+                </div>
+                <aside class="pp-saldo-side">
+                  <div class="pp-saldo-side-top">
+                    <div class="pp-saldo-account-copy">
+                      <div class="pp-metric-label">Akun toko</div>
+                      <div id="portal-pp-account" class="pp-saldo-account">—</div>
+                    </div>
+                    <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" id="portal-pp-edit">
+                      <i data-lucide="pencil"></i><span>Ganti akun</span>
+                    </button>
+                  </div>
+                  <div class="pp-saldo-facts">
+                    <div class="pp-saldo-fact">
+                      <span class="pp-saldo-fact-icon" aria-hidden="true"><i data-lucide="wifi"></i></span>
+                      <span>
+                        <span class="pp-metric-label">Koneksi</span>
+                        <strong id="portal-pp-status" class="pp-metric-value pp-metric-value--warn">Belum dicek</strong>
+                      </span>
+                    </div>
+                    <div class="pp-saldo-fact">
+                      <span class="pp-saldo-fact-icon" aria-hidden="true"><i data-lucide="send"></i></span>
+                      <span>
+                        <span class="pp-metric-label">Transfer Auto WD</span>
+                        <strong id="portal-pp-tf" class="pp-metric-value pp-metric-value--warn">Belum aktif</strong>
+                      </span>
+                    </div>
+                    <div class="pp-saldo-fact">
+                      <span class="pp-saldo-fact-icon" aria-hidden="true"><i data-lucide="key-round"></i></span>
+                      <span>
+                        <span class="pp-metric-label">Kredensial</span>
+                        <strong id="portal-pp-cred" class="pp-metric-value pp-metric-value--warn">Belum lengkap</strong>
+                      </span>
+                    </div>
+                  </div>
+                </aside>
+                <div class="pp-ledger-block">
+                  <div class="hist-range" data-range-group="saldo">
+                    <span class="hist-range-label"><i data-lucide="calendar"></i><span>Tanggal</span></span>
+                    <button type="button" class="hist-chip is-on" data-range="today">Hari ini</button>
+                    <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
+                    <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
+                    <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
+                    <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
+                    <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
+                    <button type="button" class="hist-chip" data-range="custom">Rentang</button>
+                  </div>
+                  <div class="hist-custom hidden" data-range-custom="saldo">
+                    <input data-range-from="saldo" class="input-style" type="date" title="Dari tanggal" />
+                    <span>sampai</span>
+                    <input data-range-to="saldo" class="input-style" type="date" title="Sampai tanggal" />
+                  </div>
+                  <div class="pp-ledger" id="portal-pp-ledger">
+                    <div class="pp-ledger-item"><span id="portal-ledger-label">Tertransfer hari ini</span><strong id="portal-ledger-out">Rp —</strong></div>
+                    <div class="pp-ledger-item"><span>Total fee</span><strong id="portal-ledger-fee">Rp —</strong></div>
+                    <div class="pp-ledger-item"><span>Total</span><strong id="portal-ledger-all">Rp —</strong><small id="portal-ledger-note"></small></div>
+                  </div>
+                </div>
+              </div>
+              <div id="portal-pp-actions" class="pp-actions-panel hidden" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- DEPOSIT -->
+        <section id="sec-deposit" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">Deposit</h1>
+              <p class="portal-sec-sub">Tiket top-up saldo toko ini.</p>
+            </div>
+          </div>
+          <div class="awd-admin">
+            <div class="pp-account-invite" data-pp-locked>
+              <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+              <div>
+                <h2>Akun belum dihubungkan</h2>
+                <p>Isi akun saldo di menu Saldo sebelum membuat tiket deposit.</p>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-primary" data-goto="saldo">
+                <i data-lucide="arrow-right"></i><span>Buka Saldo</span>
+              </button>
+            </div>
+            <div class="hidden" data-pp-work>
+              <div class="pp-dep-grid">
+                <div class="pp-dep-composer">
+                  <div class="pp-dep-glow" aria-hidden="true"></div>
+                  <div class="pp-dep-kicker">Nominal top-up</div>
+                  <div id="pp-dep-preview" class="pp-dep-preview">Rp 0</div>
+                  <form id="form-pp-topup" class="pp-dep-form" autocomplete="off">
+                    <label class="pp-dep-field">
+                      <span>Masukkan jumlah</span>
+                      <div class="pp-dep-input-wrap">
+                        <span class="pp-dep-prefix">Rp</span>
+                        <input id="pp-topup-amount" type="text" inputmode="numeric" placeholder="500.000" />
+                      </div>
+                    </label>
+                    <div class="pp-dep-presets" role="group" aria-label="Nominal cepat">
+                      <button type="button" class="pp-dep-chip" data-pp-amt="500000" data-pp-target="pp-topup-amount" data-pp-preview="pp-dep-preview">500 ribu</button>
+                      <button type="button" class="pp-dep-chip" data-pp-amt="5000000" data-pp-target="pp-topup-amount" data-pp-preview="pp-dep-preview">5 juta</button>
+                      <button type="button" class="pp-dep-chip" data-pp-amt="10000000" data-pp-target="pp-topup-amount" data-pp-preview="pp-dep-preview">10 juta</button>
+                      <button type="button" class="pp-dep-chip" data-pp-amt="25000000" data-pp-target="pp-topup-amount" data-pp-preview="pp-dep-preview">25 juta</button>
+                      <button type="button" class="pp-dep-chip" data-pp-amt="50000000" data-pp-target="pp-topup-amount" data-pp-preview="pp-dep-preview">50 juta</button>
+                    </div>
+                    <button type="submit" class="ptb-btn ptb-btn-primary pp-dep-submit" id="pp-topup-submit">
+                      <i data-lucide="ticket"></i><span>Buat tiket deposit</span>
+                    </button>
+                  </form>
+                  <div class="pp-dep-hint">
+                    <i data-lucide="info"></i>
+                    <span>Transfer harus sama persis dengan nominal di instruksi tiket, termasuk kode unik.</span>
+                  </div>
+                </div>
+                <aside class="pp-dep-aside">
+                  <div class="pp-dep-saldo-card">
+                    <div class="pp-dep-saldo-label">Saldo saat ini</div>
+                    <div class="pp-dep-saldo portal-pp-saldo-live">Rp —</div>
+                    <div class="pp-dep-saldo-meta portal-pp-meta-live">Belum dicek</div>
+                  </div>
+                  <div class="pp-dep-steps">
+                    <div class="pp-dep-steps-label">Cara kerja</div>
+                    <ol>
+                      <li><strong>Pilih nominal</strong><span>Min. Rp 10.000</span></li>
+                      <li><strong>Buat tiket</strong><span>Dapat instruksi TF</span></li>
+                      <li><strong>Transfer tepat</strong><span>Nominal harus sama</span></li>
+                      <li><strong>Saldo masuk</strong><span>Setelah terverifikasi</span></li>
+                    </ol>
+                  </div>
+                </aside>
+              </div>
+            </div>
+            <div id="portal-pp-deposit-result" class="pp-dep-result hidden" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- manual-tf:start -->
+        <section id="sec-kirim" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">Kirim TF</h1>
+              <p class="portal-sec-sub">Transfer dari saldo toko ini.</p>
+            </div>
+          </div>
+          <div class="awd-admin">
+            <div class="pp-actions-panel" data-pp-locked>
+              <div class="pp-actions-head">
+                <i data-lucide="wallet"></i>
+                <div>
+                  <h2>Akun belum dihubungkan</h2>
+                  <p>Isi akun saldo di menu Saldo sebelum mengirim transfer.</p>
+                </div>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-primary" data-goto="saldo">Buka Saldo</button>
+            </div>
+            <div class="pp-send-grid hidden" data-pp-work>
+              <div class="pp-send-card">
+                <div class="pp-send-glow" aria-hidden="true"></div>
+                <form id="form-pp-test" class="pp-send-form" autocomplete="off">
+                  <div class="pp-send-row">
+                    <label class="pp-dep-field">
+                      <span>Bank / produk</span>
+                      <select id="pp-test-product" class="input-style"></select>
+                    </label>
+                    <label class="pp-dep-field">
+                      <span>No. rekening</span>
+                      <input id="pp-test-dest" class="input-style" type="text" inputmode="numeric" placeholder="1234567890" autocomplete="off" />
+                    </label>
+                  </div>
+                  <label class="pp-dep-field">
+                    <span>Nominal</span>
+                    <div class="pp-dep-input-wrap">
+                      <span class="pp-dep-prefix">Rp</span>
+                      <input id="pp-test-amount" type="text" inputmode="numeric" placeholder="100.000" />
+                    </div>
+                  </label>
+                  <div class="pp-dep-presets" role="group" aria-label="Nominal cepat">
+                    <button type="button" class="pp-dep-chip" data-pp-amt="50000" data-pp-target="pp-test-amount">Rp 50.000</button>
+                    <button type="button" class="pp-dep-chip" data-pp-amt="100000" data-pp-target="pp-test-amount">Rp 100.000</button>
+                    <button type="button" class="pp-dep-chip" data-pp-amt="250000" data-pp-target="pp-test-amount">Rp 250.000</button>
+                    <button type="button" class="pp-dep-chip" data-pp-amt="500000" data-pp-target="pp-test-amount">Rp 500.000</button>
+                    <button type="button" class="pp-dep-chip" data-pp-amt="1000000" data-pp-target="pp-test-amount">Rp 1.000.000</button>
+                  </div>
+                  <button type="submit" class="ptb-btn ptb-btn-primary pp-dep-submit" id="pp-test-submit">
+                    <i data-lucide="send"></i><span>Kirim transfer</span>
+                  </button>
+                </form>
+                <div class="pp-dep-hint">
+                  <i data-lucide="shield-alert"></i>
+                  <span>Limit per transaksi Rp 10.000 – Rp 2.000.000. Kirim ulang memakai referensi yang sama, jadi tidak terjadi TF ganda.</span>
+                </div>
+              </div>
+              <aside class="pp-dep-aside">
+                <div class="pp-dep-saldo-card">
+                  <div class="pp-dep-saldo-label">Saldo saat ini</div>
+                  <div class="pp-dep-saldo portal-pp-saldo-live">Rp —</div>
+                  <div class="pp-dep-saldo-meta portal-pp-meta-live">Belum dicek</div>
+                </div>
+                <div class="pp-send-note">
+                  <h2>Catatan</h2>
+                  <ul>
+                    <li>Dipakai untuk transfer manual di luar antrean Auto WD</li>
+                    <li>Hasil dicek sampai status final bila memungkinkan</li>
+                    <li>Cek ulang di menu History TF dengan TrxID</li>
+                  </ul>
+                </div>
+              </aside>
+            </div>
+            <div id="portal-pp-send-result" class="pp-dep-result hidden" aria-live="polite"></div>
+          </div>
+        </section>
+        <!-- manual-tf:end -->
+
+        <!-- RIWAYAT DEPOSIT -->
+        <section id="sec-riwayat-deposit" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">History Deposit</h1>
+              <p class="portal-sec-sub">Tiket top-up toko ini. Total mengikuti filter yang aktif.</p>
+            </div>
+            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-load" title="Muat ulang">
+              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+            </button>
+          </div>
+          <div class="awd-admin">
+            <div class="hist-deck">
+              <div class="hist-summary" id="pp-dep-summary" aria-busy="true">
+                <div class="hist-stat hist-stat--money is-skel"><span>Total deposit</span><strong>Rp —</strong><small>Memuat…</small></div>
+                <div class="hist-stat is-skel"><span>Menunggu</span><strong>—</strong><small>Memuat…</small></div>
+                <div class="hist-stat is-skel"><span>Gagal</span><strong>—</strong><small>Memuat…</small></div>
+                <div class="hist-stat is-skel"><span>Tiket</span><strong>—</strong><small>Memuat…</small></div>
+              </div>
+              <div class="hist-controls hist-filter-card">
+                <section class="hist-filter-section">
+                  <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
+                  <div class="hist-filter-body hist-filter-body--stack">
+                    <div class="hist-range" data-range-group="dep">
+                      <button type="button" class="hist-chip is-on" data-range="all">Semua</button>
+                      <button type="button" class="hist-chip" data-range="today">Hari ini</button>
+                      <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
+                      <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
+                      <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
+                      <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
+                      <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
+                      <button type="button" class="hist-chip" data-range="custom">Rentang</button>
+                    </div>
+                    <div class="hist-custom hidden" data-range-custom="dep">
+                      <input data-range-from="dep" class="input-style" type="date" title="Dari tanggal" />
+                      <span class="hist-custom-sep">sampai</span>
+                      <input data-range-to="dep" class="input-style" type="date" title="Sampai tanggal" />
+                    </div>
+                  </div>
+                </section>
+                <section class="hist-filter-section hist-filter-section--last">
+                  <header class="hist-filter-head"><i data-lucide="sliders-horizontal"></i><span>Status &amp; pencarian</span></header>
+                  <div class="hist-fields">
+                    <label class="hist-field hist-field--select">
+                      <i data-lucide="list-filter"></i>
+                      <select id="dep-status" class="hist-select">
+                        <option value="">Semua status</option>
+                        <option value="in">Saldo masuk</option>
+                        <option value="wait">Menunggu</option>
+                        <option value="fail">Gagal</option>
+                      </select>
+                    </label>
+                    <label class="hist-field"><i data-lucide="hash"></i><input id="dep-ref" type="search" placeholder="Ref tiket" autocomplete="off" /></label>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div class="ptb-panel ptb-datatable">
+              <div class="ptb-dt-toolbar">
+                <div class="ptb-dt-left">
+                  <div class="ptb-panel-title"><i data-lucide="tickets"></i><span>Daftar tiket</span></div>
+                  <span id="pp-dep-hist-count" class="ptb-count">0</span>
+                </div>
+              </div>
+              <div class="ptb-table-wrap">
+                <table class="ptb-table">
+                  <thead>
+                    <tr>
+                      <th>Waktu</th>
+                      <th>Ref tiket</th>
+                      <th class="pp-num">Nominal</th>
+                      <th class="pp-num">Saldo akhir</th>
+                      <th>Status</th>
+                      <th>Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pp-dep-hist-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIWAYAT TF -->
+        <section id="sec-riwayat-tf" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">History TF</h1>
+              <p class="portal-sec-sub">Default hari ini. Saring username, rekening, nama, dan trx.</p>
+            </div>
+            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-hist-load" title="Muat ulang">
+              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+            </button>
+          </div>
+          <div class="awd-admin">
+            <div class="pp-actions-panel" data-pp-locked>
+              <div class="pp-actions-head">
+                <i data-lucide="wallet"></i>
+                <div>
+                  <h2>Akun belum dihubungkan</h2>
+                  <p>Isi akun saldo di menu Saldo sebelum melihat riwayat.</p>
+                </div>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-primary" data-goto="saldo">Buka Saldo</button>
+            </div>
+            <div class="hidden" data-pp-work>
+              <div class="pp-tool-card">
+                <div class="pp-tool-head">
+                  <i data-lucide="search"></i>
+                  <div>
+                    <h2>Cek transaksi</h2>
+                    <p>Masukkan nomor transaksi untuk melihat bukti.</p>
+                  </div>
+                </div>
+                <form id="form-pp-trx" class="pp-tool-form" autocomplete="off">
+                  <input id="pp-trx-id" class="input-style" type="text" placeholder="Contoh: TRX-2026-000075" required />
+                  <button type="submit" class="ptb-btn ptb-btn-primary">
+                    <i data-lucide="scan-search"></i><span>Cek</span>
+                  </button>
+                </form>
+              </div>
+              <div class="hist-deck">
+                <div class="hist-summary" id="pp-hist-summary" aria-busy="true">
+                  <div class="hist-stat is-skel"><span>Data</span><strong>—</strong><small>Memuat…</small></div>
+                  <div class="hist-stat hist-stat--money is-skel"><span>Tertransfer</span><strong>Rp —</strong><small>Memuat…</small></div>
+                  <div class="hist-stat hist-stat--money is-skel"><span>Total fee</span><strong>Rp —</strong><small>Memuat…</small></div>
+                  <div class="hist-stat hist-stat--money is-skel"><span>Saldo transfer</span><strong>Rp —</strong><small>Memuat…</small></div>
+                </div>
+                <div class="hist-controls hist-filter-card">
+                  <section class="hist-filter-section">
+                    <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
+                    <div class="hist-filter-body hist-filter-body--stack">
+                      <div class="hist-range" data-range-group="tf">
+                        <button type="button" class="hist-chip is-on" data-range="today">Hari ini</button>
+                        <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
+                        <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
+                        <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
+                        <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
+                        <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
+                        <button type="button" class="hist-chip" data-range="custom">Rentang</button>
+                      </div>
+                      <div class="hist-custom hidden" data-range-custom="tf">
+                        <input id="pp-hist-from" data-range-from="tf" class="input-style" type="date" title="Dari tanggal" />
+                        <span class="hist-custom-sep">sampai</span>
+                        <input id="pp-hist-to" data-range-to="tf" class="input-style" type="date" title="Sampai tanggal" />
+                      </div>
+                    </div>
+                  </section>
+                  <section class="hist-filter-section hist-filter-section--last">
+                    <header class="hist-filter-head"><i data-lucide="sliders-horizontal"></i><span>Status &amp; pencarian</span></header>
+                    <div class="hist-fields hist-fields--tf">
+                      <label class="hist-field hist-field--select">
+                        <i data-lucide="rows-3"></i>
+                        <select id="pp-hist-limit" class="hist-select" title="Jumlah data">
+                          <option value="50">50 data</option>
+                          <option value="100">100 data</option>
+                          <option value="200" selected>200 data</option>
+                          <option value="500">500 data</option>
+                        </select>
+                      </label>
+                      <label class="hist-field hist-field--select">
+                        <i data-lucide="list-filter"></i>
+                        <select id="pp-hist-status" class="hist-select">
+                          <option value="">Semua status</option>
+                          <option value="ok">Sukses</option>
+                          <option value="process">Diproses</option>
+                          <option value="fail">Gagal</option>
+                        </select>
+                      </label>
+                      <label class="hist-field"><i data-lucide="search"></i><input id="pp-hist-user" type="search" placeholder="Username" autocomplete="off" /></label>
+                      <label class="hist-field"><i data-lucide="credit-card"></i><input id="pp-hist-rek" type="search" placeholder="No. rekening" autocomplete="off" /></label>
+                      <label class="hist-field"><i data-lucide="user"></i><input id="pp-hist-name" type="search" placeholder="Nama rekening" autocomplete="off" /></label>
+                      <label class="hist-field"><i data-lucide="hash"></i><input id="pp-hist-ref" type="search" placeholder="Trx / Ref" autocomplete="off" /></label>
+                    </div>
+                  </section>
+                </div>
+              </div>
+              <div class="ptb-panel ptb-datatable">
+                <div class="ptb-dt-toolbar">
+                  <div class="ptb-dt-left">
+                    <div class="ptb-panel-title"><i data-lucide="receipt"></i><span>Daftar transaksi</span></div>
+                    <span id="pp-hist-count" class="ptb-count">0</span>
+                  </div>
+                  <div class="ptb-dt-right">
+                    <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm portal-btn-responsive" id="pp-hist-export" title="Export Excel">
+                      <i data-lucide="file-down"></i><span class="btn-label">Excel</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="ptb-table-wrap">
+                  <table class="ptb-table" id="pp-hist-table">
+                    <thead>
+                      <tr>
+                        <th>Username</th>
+                        <th>Tujuan</th>
+                        <th>Waktu</th>
+                        <th>TrxID</th>
+                        <th>Produk</th>
+                        <th class="pp-num">Nominal</th>
+                        <th>Status</th>
+                        <th class="th-actions">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="pp-hist-rows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="sec-settings" class="section ptb-page portal-page hidden">
+          <div class="portal-sec-head">
+            <div>
+              <h1 class="portal-sec-title">Pengaturan</h1>
+              <p class="portal-sec-sub">Password portal, rentang Auto WD, dan siapa yang menanggung fee transfer.</p>
+            </div>
+          </div>
+          <div class="portal-settings-grid">
+            <div class="ptb-panel portal-setting-card">
+              <div class="portal-setting-head">
+                <div class="portal-setting-icon"><i data-lucide="zap"></i></div>
+                <div>
+                  <h2>Auto WD</h2>
+                  <p>Worker otomatis approve WD di panel admin jika nominal dalam rentang.</p>
+                </div>
+              </div>
+              <form id="form-auto-wd" class="portal-form" autocomplete="off">
+                <label class="portal-switch">
+                  <input type="checkbox" id="auto-wd-enabled" />
+                  <span>Aktifkan Auto WD</span>
+                </label>
+                <div class="portal-field-row">
+                  <div class="ptb-field">
+                    <label for="auto-wd-min">Nominal min</label>
+                    <div class="portal-rp-wrap">
+                      <span class="portal-rp-prefix">Rp</span>
+                      <input id="auto-wd-min" class="input-style portal-rp-input" type="text" inputmode="numeric" placeholder="500.000" autocomplete="off" />
+                    </div>
+                    <p class="portal-rp-preview" id="auto-wd-min-preview">Rp 0</p>
+                  </div>
+                  <div class="ptb-field">
+                    <label for="auto-wd-max">Nominal max</label>
+                    <div class="portal-rp-wrap">
+                      <span class="portal-rp-prefix">Rp</span>
+                      <input id="auto-wd-max" class="input-style portal-rp-input" type="text" inputmode="numeric" placeholder="1.000.000" autocomplete="off" />
+                    </div>
+                    <p class="portal-rp-preview" id="auto-wd-max-preview">Rp 0</p>
+                  </div>
+                </div>
+                <p class="ptb-hint">Contoh: Rp 500.000 – Rp 1.000.000. Di luar rentang tetap manual (Approve/Reject di portal).</p>
+                <button type="submit" class="ptb-btn ptb-btn-primary">
+                  <i data-lucide="save"></i><span>Simpan Auto WD</span>
+                </button>
+              </form>
+            </div>
+
+            <div class="ptb-panel portal-setting-card">
+              <div class="portal-setting-head">
+                <div class="portal-setting-icon"><i data-lucide="key-round"></i></div>
+                <div>
+                  <h2>Password portal</h2>
+                  <p>Ganti password login pemilik toko di portal.</p>
+                </div>
+              </div>
+              <form id="form-password" class="portal-form" autocomplete="off">
+                <div class="ptb-field">
+                  <label for="pw-current">Password lama</label>
+                  <input id="pw-current" class="input-style" type="password" required autocomplete="current-password" />
+                </div>
+                <div class="portal-field-row">
+                  <div class="ptb-field">
+                    <label for="pw-new">Password baru</label>
+                    <input id="pw-new" class="input-style" type="password" required minlength="6" autocomplete="new-password" />
+                  </div>
+                  <div class="ptb-field">
+                    <label for="pw-confirm">Ulangi password</label>
+                    <input id="pw-confirm" class="input-style" type="password" required minlength="6" autocomplete="new-password" />
+                  </div>
+                </div>
+                <button type="submit" class="ptb-btn ptb-btn-primary">
+                  <i data-lucide="shield-check"></i><span>Ubah password</span>
+                </button>
+              </form>
+            </div>
+
+            <div class="ptb-panel portal-setting-card portal-setting-card--wide">
+              <div class="portal-setting-head">
+                <div class="portal-setting-icon"><i data-lucide="receipt"></i></div>
+                <div>
+                  <h2>Fee option</h2>
+                  <p>Siapa yang menanggung biaya transfer saat withdraw diproses.</p>
+                </div>
+              </div>
+              <form id="form-fee" class="portal-form" autocomplete="off">
+                <div class="fee-options">
+                  <label class="fee-option">
+                    <input type="radio" name="fee-payer" value="store" checked />
+                    <span>
+                      <strong>Toko (default)</strong>
+                      <em>Fee ditanggung toko. Nominal WD ditransfer utuh seperti sekarang.</em>
+                    </span>
+                  </label>
+                  <label class="fee-option">
+                    <input type="radio" name="fee-payer" value="member" />
+                    <span>
+                      <strong>Dibebankan ke member</strong>
+                      <em>Yang ditransfer = nominal WD − fee. Contoh WD Rp 100.000, fee Rp 1.500, member menerima Rp 98.500.</em>
+                    </span>
+                  </label>
+                </div>
+                <p class="ptb-hint">Fee diambil dari transfer sukses terakhir produk yang sama. Kalau belum ada sampel, transfer ditahan sampai fee ketahuan.</p>
+                <button type="submit" class="ptb-btn ptb-btn-primary">
+                  <i data-lucide="save"></i><span>Simpan fee option</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <script src="/assets/js/portal.js"></script>
+  <!-- Confirm dialog -->
+  <div id="confirm-root" class="awd-confirm-root hidden" aria-hidden="true">
+    <div class="awd-confirm-backdrop" data-confirm-cancel></div>
+    <div class="awd-confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="awd-confirm-glow" aria-hidden="true"></div>
+      <div class="awd-confirm-icon" id="confirm-icon-wrap">
+        <i data-lucide="help-circle" id="confirm-icon"></i>
+      </div>
+      <h3 class="awd-confirm-title" id="confirm-title">Konfirmasi</h3>
+      <p class="awd-confirm-msg" id="confirm-msg"></p>
+      <p class="awd-confirm-note" id="confirm-note"></p>
+      <div class="awd-confirm-actions">
+        <button type="button" class="ptb-btn ptb-btn-ghost" id="confirm-cancel" data-confirm-cancel>Batal</button>
+        <button type="button" class="ptb-btn ptb-btn-primary" id="confirm-ok">
+          <i data-lucide="check" id="confirm-ok-icon"></i>
+          <span id="confirm-ok-label">Ya, lanjut</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pp-account-modal" class="pp-account-modal hidden" aria-hidden="true">
+    <div class="pp-account-modal-backdrop" data-pp-account-close></div>
+    <div class="pp-account-modal-card" role="dialog" aria-modal="true" aria-labelledby="pp-account-title">
+      <button type="button" class="pp-account-modal-x" data-pp-account-close aria-label="Tutup"><i data-lucide="x"></i></button>
+      <div class="pp-account-modal-head">
+        <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+        <div>
+          <h2 id="pp-account-title">Hubungkan akun toko</h2>
+          <p>Setiap toko memakai akun saldo sendiri. Saldo di sini tidak tercampur dengan toko lain.</p>
+        </div>
+      </div>
+      <div class="pp-account-modal-body">
+        <form id="form-pp-account" class="pp-send-form" autocomplete="off">
+          <div class="pp-send-row">
+            <label class="pp-dep-field">
+              <span>Username</span>
+              <input id="pp-username" class="input-style" autocomplete="off" />
+            </label>
+            <label class="pp-dep-field">
+              <span>Member ID</span>
+              <input id="pp-member" class="input-style" autocomplete="off" />
+            </label>
+          </div>
+          <label class="pp-dep-field">
+            <span>API key</span>
+            <input id="pp-apikey" class="input-style" type="password" autocomplete="new-password" placeholder="Wajib saat pertama kali" />
+          </label>
+          <div class="pp-send-row">
+            <label class="pp-dep-field">
+              <span>PIN</span>
+              <input id="pp-pin" class="input-style" type="password" autocomplete="new-password" />
+            </label>
+            <label class="pp-dep-field">
+              <span>Password</span>
+              <input id="pp-password" class="input-style" type="password" autocomplete="new-password" />
+            </label>
+          </div>
+          <p class="pp-account-modal-note">Kosongkan API key, PIN, atau password kalau hanya ingin mengubah username atau Member ID.</p>
+          <button type="submit" class="ptb-btn ptb-btn-primary pp-account-save">
+            <i data-lucide="save"></i><span>Simpan akun</span>
+          </button>
+        </form>
+        <aside class="pp-account-need">
+          <h2>Yang dibutuhkan</h2>
+          <ul>
+            <li>
+              <span class="pp-account-need-mark" aria-hidden="true"><i data-lucide="user-round"></i></span>
+              <span>Username, Member ID, dan API key mitra H2H</span>
+            </li>
+            <li>
+              <span class="pp-account-need-mark" aria-hidden="true"><i data-lucide="key-round"></i></span>
+              <span>PIN dan password akun saldo</span>
+            </li>
+            <li>
+              <span class="pp-account-need-mark" aria-hidden="true"><i data-lucide="shield-check"></i></span>
+              <span>IP server sudah di-whitelist di akun mitra</span>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div id="trx-modal" class="pp-trx-modal hidden" aria-hidden="true">
+    <div class="pp-trx-modal-backdrop" data-trx-close></div>
+    <div class="pp-trx-modal-card" role="dialog" aria-modal="true" aria-label="Detail transaksi">
+      <button type="button" class="pp-trx-modal-x" data-trx-close aria-label="Tutup"><i data-lucide="x"></i></button>
+      <div id="trx-modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
+  <div id="live-host" class="live-host" aria-live="polite"></div>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <script src="/assets/js/awd-select.js?v=1"></script>
+  <script src="/assets/js/portal.js?v=54"></script>
 </body>
 </html>

@@ -13,6 +13,16 @@ def _is_idnpaito_host(host: str) -> bool:
     return any(m in h for m in ("idnpaito", "agwl", "monaco"))
 
 
+def _is_ggengine_host(host: str) -> bool:
+    h = (host or "").lower()
+    return any(m in h for m in ("ggengine", "bo-ggengine", "assetsgg", "globalgaming"))
+
+
+def _is_ug_host(host: str) -> bool:
+    h = (host or "").lower()
+    return any(m in h for m in ("ugadmin", "ultimategaming", "ug-admin"))
+
+
 def derive_api_base(login_url: str) -> str:
     raw = login_url if "://" in login_url else f"https://{login_url}"
     parsed = urlparse(raw)
@@ -49,6 +59,11 @@ class Settings:
     bot_name: str = ""
     client_name: str = ""
     panel_notes: str = ""
+    panel_vendor: str = ""
+    auto_wd_enabled: bool = False
+    auto_wd_min: int = 0
+    auto_wd_max: int = 0
+    fee_payer: str = "store"
 
 
 def load_settings(env_path: str | None = None) -> Settings:
@@ -121,19 +136,22 @@ def apply_admin_config(settings: Settings, cfg: dict) -> Settings:
         panel_username=str(client.get("panel_username") or settings.panel_username),
         panel_password=str(client.get("panel_password") or settings.panel_password),
         panel_notes=str(client.get("panel_notes") or settings.panel_notes),
+        panel_vendor=str(client.get("panel_vendor") or getattr(settings, "panel_vendor", "") or "").strip().lower(),
         telegram_bot_token=str(bot.get("telegram_token") or settings.telegram_bot_token),
         telegram_chat_ids=chats,
         poll_interval_sec=float(client.get("poll_interval_sec") or settings.poll_interval_sec),
         device_name=str(client.get("device_name") or settings.device_name),
         bot_name=str(bot.get("name") or settings.bot_name),
         client_name=str(client.get("name") or settings.client_name),
+        auto_wd_enabled=bool(client.get("auto_wd_enabled")),
+        auto_wd_min=int(client.get("auto_wd_min") or 0),
+        auto_wd_max=int(client.get("auto_wd_max") or 0),
+        fee_payer=(str(client.get("fee_payer") or "store").strip().lower() or "store"),
     )
 
 
 def require_runtime_ready(settings: Settings) -> None:
     missing = []
-    if not settings.telegram_bot_token:
-        missing.append("telegram bot token")
     if not settings.panel_login_url:
         missing.append("panel_login_url")
     if not settings.panel_username:
@@ -141,8 +159,35 @@ def require_runtime_ready(settings: Settings) -> None:
     if not settings.panel_password:
         missing.append("panel_password")
     if missing:
-        raise SystemExit("Config belum lengkap dari admin: " + ", ".join(missing))
+        raise SystemExit("Config belum lengkap dari manage panel: " + ", ".join(missing))
+
+
+def _panel_vendor(settings: Settings) -> str:
+    return (getattr(settings, "panel_vendor", "") or "").strip().lower()
 
 
 def is_idnpaito(settings: Settings) -> bool:
+    vendor = _panel_vendor(settings)
+    if vendor in {"idn", "idnpaito", "agwl", "monaco"}:
+        return True
+    if vendor:
+        return False
     return _is_idnpaito_host(settings.panel_host or settings.panel_login_url)
+
+
+def is_ggengine(settings: Settings) -> bool:
+    vendor = _panel_vendor(settings)
+    if vendor in {"ggengine", "gg"}:
+        return True
+    if vendor:
+        return False
+    return _is_ggengine_host(settings.panel_host or settings.panel_login_url)
+
+
+def is_ug(settings: Settings) -> bool:
+    vendor = _panel_vendor(settings)
+    if vendor in {"ug", "ultimate", "ultimategaming"}:
+        return True
+    if vendor:
+        return False
+    return _is_ug_host(settings.panel_host or settings.panel_login_url)

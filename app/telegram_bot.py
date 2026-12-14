@@ -12,6 +12,39 @@ from .panel_client import PanelError
 log = logging.getLogger(__name__)
 
 
+class NullBot:
+    """No-op notifier — mode tanpa Telegram."""
+
+    def __init__(self) -> None:
+        self.s = None
+        self._finalized: set[str] = set()
+        self._seen: set[str] = set()
+
+    def close(self) -> None:
+        return
+
+    def sync_allowed_chats(self, chats: frozenset[int] | set[int]) -> None:
+        return
+
+    def notify_withdraw(self, row: dict, *, reverted: bool = False) -> None:
+        return
+
+    def finalize_withdraw(self, txid: str, label: str, row: dict | None = None) -> None:
+        self._finalized.add(f"withdraw:{txid}")
+
+    def register_bot_menu(self) -> None:
+        return
+
+    def broadcast(self, text: str) -> None:
+        return
+
+    def poll_updates_once(self) -> None:
+        return
+
+    def api(self, method: str, payload: dict | None = None) -> dict:
+        return {}
+
+
 class TelegramBot:
     def __init__(self, settings: Settings, panel: Any):
         self.s = settings
