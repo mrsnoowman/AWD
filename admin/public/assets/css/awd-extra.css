@@ -4011,21 +4011,44 @@ html:not(.dark) .awd-admin .awd-login .login-bg {
   opacity: 0.7;
 }
 
+.awd-admin .pp-head-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #d6b36a 34%, var(--border));
+  background:
+    linear-gradient(180deg, rgba(214, 179, 106, 0.08), transparent 70%),
+    var(--bg-panel);
+}
+
 .awd-admin .pp-store-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 180px;
+  min-width: 0;
+  padding: 0 2px 0 10px;
 }
 
 .awd-admin .pp-store-bar label {
-  font-size: 12px;
-  color: var(--text-muted);
-  font-weight: 650;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d6b36a;
 }
 
 .awd-admin .pp-store-bar select {
-  min-width: 180px;
+  min-width: 0;
+}
+
+.awd-admin .pp-head-tools .portal-btn-responsive {
+  height: 36px;
+  border-radius: 10px;
 }
 
 @media (max-width: 720px) {
@@ -4033,9 +4056,12 @@ html:not(.dark) .awd-admin .awd-login .login-bg {
     align-items: stretch;
     flex-direction: column;
   }
-  .awd-admin .pp-store-bar,
-  .awd-admin .pp-store-bar select {
+  .awd-admin .pp-head-tools {
     width: 100%;
+    margin-left: 0;
+  }
+  .awd-admin .pp-store-bar {
+    flex: 1 1 180px;
   }
   .awd-admin .pp-store-card {
     grid-template-columns: auto minmax(0, 1fr);
@@ -4782,15 +4808,23 @@ html:not(.dark) .awd-admin .awd-login .login-bg {
   min-height: 38px;
 }
 
-select.awd-native {
+select.awd-native,
+.awd-admin .pp-store-bar select.awd-native,
+.awd-select-wrap > select.awd-native {
   position: absolute !important;
+  inset: 0 auto auto 0 !important;
   width: 1px !important;
+  min-width: 0 !important;
+  max-width: 1px !important;
   height: 1px !important;
-  margin: -1px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
+  opacity: 0 !important;
   overflow: hidden !important;
   clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
   white-space: nowrap !important;
   appearance: none !important;
   pointer-events: none !important;

@@ -24,7 +24,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/app.css?v=4">
   <link rel="stylesheet" href="/assets/css/admin-extra.css?v=6">
-  <link rel="stylesheet" href="/assets/css/awd-extra.css?v=78">
+  <link rel="stylesheet" href="/assets/css/awd-extra.css?v=79">
   <link rel="stylesheet" href="/assets/css/pp-history.css?v=7">
   <link rel="stylesheet" href="/assets/css/pp-receipt.css?v=9">
 </head>
@@ -275,13 +275,15 @@
               <h1 class="portal-sec-title">Saldo Transfer</h1>
               <p class="portal-sec-sub">Saldo transfer milik toko yang dipilih</p>
             </div>
-            <div class="pp-store-bar">
-              <label for="pp-store-saldo">Toko</label>
-              <select id="pp-store-saldo" class="input-style awd-select pp-store-select"></select>
+            <div class="pp-head-tools">
+              <div class="pp-store-bar">
+                <label for="pp-store-saldo">Toko</label>
+                <select id="pp-store-saldo" class="input-style awd-select pp-store-select"></select>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-refresh" title="Refresh saldo">
+                <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+              </button>
             </div>
-            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-refresh" title="Refresh saldo">
-              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
-            </button>
           </div>
           <div id="pp-hero" class="pp-hero" aria-live="polite">
             <div class="pp-hero-loading"><span>Memuat saldo…</span></div>
@@ -306,13 +308,15 @@
               <h1 class="portal-sec-title">History TF</h1>
               <p class="portal-sec-sub">Default hari ini. Saring username, rekening, nama, dan trx.</p>
             </div>
-            <div class="pp-store-bar">
-              <label for="pp-store-history">Toko</label>
-              <select id="pp-store-history" class="input-style awd-select pp-store-select"></select>
+            <div class="pp-head-tools">
+              <div class="pp-store-bar">
+                <label for="pp-store-history">Toko</label>
+                <select id="pp-store-history" class="input-style awd-select pp-store-select"></select>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-hist-refresh" title="Muat ulang">
+                <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+              </button>
             </div>
-            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-hist-refresh" title="Muat ulang">
-              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
-            </button>
           </div>
 
           <div class="pp-tool-card">
@@ -533,9 +537,11 @@
               <h1 class="portal-sec-title">Deposit</h1>
               <p class="portal-sec-sub">Top-up saldo toko yang dipilih</p>
             </div>
-            <div class="pp-store-bar">
-              <label for="pp-store-deposit">Toko</label>
-              <select id="pp-store-deposit" class="input-style awd-select pp-store-select"></select>
+            <div class="pp-head-tools">
+              <div class="pp-store-bar">
+                <label for="pp-store-deposit">Toko</label>
+                <select id="pp-store-deposit" class="input-style awd-select pp-store-select"></select>
+              </div>
             </div>
           </div>
 
@@ -596,16 +602,18 @@
               <h1 class="portal-sec-title">History Deposit</h1>
               <p class="portal-sec-sub">Tiket top-up toko yang dipilih. Total mengikuti filter.</p>
             </div>
-            <div class="pp-store-bar">
-              <label for="pp-store-deposits">Toko</label>
-              <select id="pp-store-deposits" class="input-style awd-select pp-store-select"></select>
+            <div class="pp-head-tools">
+              <div class="pp-store-bar">
+                <label for="pp-store-deposits">Toko</label>
+                <select id="pp-store-deposits" class="input-style awd-select pp-store-select"></select>
+              </div>
+              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-settle" title="Tandai tiket menunggu sebagai Saldo masuk">
+                <i data-lucide="badge-check"></i><span class="btn-label">Saldo masuk</span>
+              </button>
+              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-refresh" title="Muat ulang">
+                <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+              </button>
             </div>
-            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-settle" title="Tandai tiket menunggu sebagai Saldo masuk">
-              <i data-lucide="badge-check"></i><span class="btn-label">Saldo masuk</span>
-            </button>
-            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-refresh" title="Muat ulang">
-              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
-            </button>
           </div>
           <div class="hist-deck">
             <div class="hist-summary" id="pp-dep-summary" aria-busy="true">
