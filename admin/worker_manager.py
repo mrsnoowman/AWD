@@ -295,9 +295,33 @@ def restart_worker(client_id: str, client_key: str | None = None) -> dict[str, A
     return start_worker(client_id, client_key)
 
 
+def _reconcile_skip_vendors() -> set[str]:
+    """Vendor yang worker-nya jalan di host lain (bukan di server portal).
+
+    Default: ug — 88cell hanya di host UG, jangan di-start reconcile jamurawd.
+    Override: RECONCILE_SKIP_VENDORS=ug,other
+    """
+    raw = os.getenv("RECONCILE_SKIP_VENDORS", "ug")
+    return {part.strip().lower() for part in raw.split(",") if part.strip()}
+
+
 def reconcile(store: Any) -> dict[str, Any]:
     clients = store.list_clients()
-    wanted = {c["id"] for c in clients if c.get("active")}
+    skip_vendors = _reconcile_skip_vendors()
+    wanted: set[str] = set()
+    skipped_remote: list[str] = []
+    for c in clients:
+        if not c.get("active"):
+            continue
+        cid = str(c.get("id") or "")
+        if not cid:
+            continue
+        vendor = str(c.get("panel_vendor") or "").strip().lower()
+        if vendor in skip_vendors:
+            skipped_remote.append(cid)
+            continue
+        wanted.add(cid)
+
     started: list[str] = []
     stopped: list[str] = []
     missing_key: list[str] = []
@@ -318,7 +342,7 @@ def reconcile(store: Any) -> dict[str, Any]:
                 }
             )
 
-    # stop workers for inactive / unknown
+    # stop inactive / unknown / remote-only (mis. UG yang sempat nyala di portal)
     if PID_DIR.exists():
         for p in PID_DIR.glob("AWD-*.json"):
             cid = p.stem
@@ -330,6 +354,7 @@ def reconcile(store: Any) -> dict[str, Any]:
         "ok": not errors,
         "started": started,
         "stopped": stopped,
+        "skipped_remote": skipped_remote,
         "missing_key": missing_key,
         "errors": errors,
     }

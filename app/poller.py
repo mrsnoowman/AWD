@@ -489,6 +489,7 @@ class WithdrawPoller:
                 continue
             self._auto_done.add(txid)
             report_awd_progress(self.settings, txid, "Auto WD: mengirim transfer…")
+            pp_trx = ""
             try:
                 tf = self._transfer_wd(row)
                 pp_trx = str(tf.get("trxid") or tf.get("kode") or "")
@@ -515,20 +516,36 @@ class WithdrawPoller:
                     report_awd_progress(self.settings, txid, err, clear=True, ok=False)
                     self._reject_failed_transfer(txid, 0, e)
                 elif err.startswith("Timeout menunggu hasil TF"):
-                    # Tetap tampil "sedang diproses" + ikut recovery timeout.
+                    # Uang mungkin sudah terkirim — jangan TF ulang; biarkan recovery + ref 46.
+                    m = re.search(r"trxid=(\d+)", err)
+                    if m:
+                        self._tf_done.add(txid)
                     report_awd_progress(self.settings, txid, err)
-                    self._auto_done.discard(txid)
+                elif "sudah terpakai (46)" in err:
+                    # Ref bentrok tanpa trxid: anggap sudah pernah TF, jangan spam kirim ulang.
+                    self._tf_done.add(txid)
+                    report_awd_progress(self.settings, txid, f"Auto WD: {err}", clear=True, ok=False)
                 else:
-                    report_awd_progress(self.settings, txid, f"Auto WD: {err}")
+                    report_awd_progress(self.settings, txid, f"Auto WD: {err}", clear=True, ok=False)
                     self._auto_done.discard(txid)
             except PanelError as e:
                 log.warning("auto-wd panel approve %s failed (TF mungkin sudah sukses): %s", txid, e)
-                report_awd_progress(
-                    self.settings,
-                    txid,
-                    f"Auto WD: transfer sudah terkirim, menunggu konfirmasi panel ({e})",
-                )
+                if _already_off_pending(e):
+                    report_awd_progress(self.settings, txid, "", clear=True, ok=True)
+                elif pp_trx:
+                    # Samakan format recovery timeout supaya worker cek TF lalu approve panel lagi.
+                    report_awd_progress(
+                        self.settings,
+                        txid,
+                        f"Timeout menunggu hasil TF trxid={pp_trx}",
+                    )
+                else:
+                    report_awd_progress(
+                        self.settings,
+                        txid,
+                        f"Auto WD: transfer sudah terkirim, menunggu konfirmasi panel ({e})",
+                    )
             except Exception as e:
                 self._auto_done.discard(txid)
-                report_awd_progress(self.settings, txid, f"Auto WD: gagal memproses ({e})")
+                report_awd_progress(self.settings, txid, f"Auto WD: gagal memproses ({e})", clear=True, ok=False)
                 log.exception("auto-wd error")
