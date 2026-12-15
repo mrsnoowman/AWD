@@ -191,6 +191,32 @@ def mark_tf_confirming(settings: Settings, action_id: int, error: str = "") -> N
         log.warning("mark tf confirming failed: %s", e)
 
 
+def report_awd_progress(
+    settings: Settings,
+    txid: str,
+    message: str,
+    *,
+    clear: bool = False,
+    ok: bool | None = None,
+) -> None:
+    url = settings.license_server_url.rstrip("/") + "/api/worker/awd-progress"
+    try:
+        httpx.post(
+            url,
+            json={
+                "client_id": settings.client_id,
+                "client_key": settings.client_key,
+                "txid": txid,
+                "message": message or "",
+                "clear": clear,
+                "ok": ok,
+            },
+            timeout=15.0,
+        )
+    except Exception as e:
+        log.warning("report awd progress failed: %s", e)
+
+
 def claim_portal_actions(settings: Settings, *, limit: int = 10) -> list[dict]:
     url = settings.license_server_url.rstrip("/") + "/api/worker/actions/claim"
     try:

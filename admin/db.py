@@ -1189,6 +1189,7 @@ class Store:
                 return None
         now = utc_now()
         status = "done" if ok else "failed"
+        via = "auto" if str(row.get("source") or "") == "auto_wd" else "manual"
         with self.connect() as con:
             con.execute(
                 "UPDATE portal_actions SET status=?, error=?, updated_at=? WHERE id=?",
@@ -1196,15 +1197,15 @@ class Store:
             )
             if ok and row["action"] == "approve":
                 con.execute(
-                    """UPDATE withdrawals SET status=?, approved_by='manual', updated_at=?
+                    """UPDATE withdrawals SET status=?, approved_by=?, updated_at=?
                        WHERE client_id=? AND txid=?""",
-                    ("1", now, row["client_id"], row["txid"]),
+                    ("1", via, now, row["client_id"], row["txid"]),
                 )
             elif ok:
                 con.execute(
-                    """UPDATE withdrawals SET status=?, approved_by='manual', updated_at=?
+                    """UPDATE withdrawals SET status=?, approved_by=?, updated_at=?
                        WHERE client_id=? AND txid=?""",
-                    ("2", now, row["client_id"], row["txid"]),
+                    ("2", via, now, row["client_id"], row["txid"]),
                 )
             else:
                 con.execute(
@@ -1217,7 +1218,7 @@ class Store:
     def list_tf_timeouts(self, client_id: str) -> list[dict[str, Any]]:
         with self.connect() as con:
             rows = con.execute(
-                """SELECT id, txid, error, status FROM portal_actions
+                """SELECT id, txid, error, status, source FROM portal_actions
                    WHERE client_id=?
                      AND status IN ('failed', 'confirming')
                      AND error LIKE 'Timeout menunggu hasil TF trxid=%'
@@ -1230,7 +1231,13 @@ class Store:
             trxid = err.split("trxid=", 1)[-1].split()[0].strip()
             if not trxid.isdigit():
                 continue
-            out.append({"id": int(row["id"]), "txid": row["txid"], "trxid": trxid, "status": row["status"]})
+            out.append({
+                "id": int(row["id"]),
+                "txid": row["txid"],
+                "trxid": trxid,
+                "status": row["status"],
+                "source": str(row["source"] or ""),
+            })
         return out
 
     def mark_action_confirming(self, action_id: int, *, error: str = "", client_id: str | None = None) -> bool:
@@ -1254,6 +1261,82 @@ class Store:
                 (now, row["client_id"], row["txid"]),
             )
         return True
+
+    def set_awd_progress(
+        self,
+        client_id: str,
+        txid: str,
+        message: str,
+        *,
+        clear: bool = False,
+        ok: bool | None = None,
+    ) -> dict | None:
+        """Tandai progress Auto WD di portal_actions agar portal bisa menampilkan baris yang sedang dikerjakan."""
+        rid = str(txid or "").strip()
+        if not rid or rid.startswith("alert:"):
+            return None
+        now = utc_now()
+        msg = (message or "").strip()[:500]
+        with self.connect() as con:
+            existing = con.execute(
+                """SELECT id, status FROM portal_actions
+                   WHERE client_id=? AND txid=? AND source='auto_wd'
+                     AND status IN ('queued','processing','confirming')
+                   ORDER BY id DESC LIMIT 1""",
+                (client_id, rid),
+            ).fetchone()
+            if clear:
+                if existing:
+                    status = "done" if ok is not False else "failed"
+                    con.execute(
+                        "UPDATE portal_actions SET status=?, error=?, updated_at=? WHERE id=?",
+                        (status, msg if ok is False else "", now, existing["id"]),
+                    )
+                if ok is False:
+                    con.execute(
+                        """UPDATE withdrawals SET status='pending', updated_at=?
+                           WHERE client_id=? AND txid=? AND lower(status) IN ('processing','queued')""",
+                        (now, client_id, rid),
+                    )
+                return self.get_action(int(existing["id"])) if existing else None
+
+            if not msg:
+                msg = "Auto WD sedang memproses…"
+            if existing:
+                con.execute(
+                    "UPDATE portal_actions SET status='confirming', error=?, updated_at=? WHERE id=?",
+                    (msg, now, existing["id"]),
+                )
+                action_id = int(existing["id"])
+            else:
+                cur = con.execute(
+                    """INSERT INTO portal_actions
+                       (client_id,txid,action,reason,status,error,source,created_at,updated_at)
+                       VALUES (?,?, 'approve', '', 'confirming', ?, 'auto_wd', ?, ?)""",
+                    (client_id, rid, msg, now, now),
+                )
+                action_id = int(cur.lastrowid)
+            con.execute(
+                """UPDATE withdrawals SET status='processing', updated_at=?
+                   WHERE client_id=? AND txid=?
+                     AND lower(COALESCE(status,'')) IN ('pending','0','processing','queued','')""",
+                (now, client_id, rid),
+            )
+        return self.get_action(action_id)
+
+    def has_open_awd_progress(self, client_id: str, txid: str) -> bool:
+        rid = str(txid or "").strip()
+        if not rid:
+            return False
+        with self.connect() as con:
+            row = con.execute(
+                """SELECT 1 FROM portal_actions
+                   WHERE client_id=? AND txid=? AND source='auto_wd'
+                     AND status IN ('queued','processing','confirming')
+                   LIMIT 1""",
+                (client_id, rid),
+            ).fetchone()
+        return bool(row)
 
     # ── withdrawals history ───────────────────────────────────
     def upsert_withdrawal(self, client_id: str, row: dict[str, Any]) -> dict:
@@ -1301,6 +1384,11 @@ class Store:
                 payload["panel_pos"] = int(existing.get("panel_pos") or 0)
             except (TypeError, ValueError):
                 payload["panel_pos"] = 0
+        # Jangan turunkan status processing Auto WD jadi pending saat worker push ulang dari panel.
+        if str(payload["status"]).strip().lower() in {"pending", "0", ""} and self.has_open_awd_progress(
+            client_id, txid
+        ):
+            payload["status"] = "processing"
         with self.connect() as con:
             if existing:
                 con.execute(
@@ -1458,11 +1546,12 @@ class Store:
         for item in items:
             item["action_error"] = ""
             item["action_error_id"] = 0
+            item["awd_busy"] = False
         if not items:
             return
         with self.connect() as con:
             rows = con.execute(
-                """SELECT id, txid, action, status, error FROM portal_actions
+                """SELECT id, txid, action, status, error, source FROM portal_actions
                    WHERE client_id=?
                    ORDER BY id DESC""",
                 (client_id,),
@@ -1470,20 +1559,32 @@ class Store:
         succeeded: set[str] = set()
         failed: dict[str, list[str]] = {}
         failed_id: dict[str, int] = {}
+        awd_busy: set[str] = set()
         for row in rows:
             txid = str(row["txid"] or "")
             if not txid:
                 continue
             action = str(row["action"] or "")
             status = str(row["status"] or "")
+            source = str(row["source"] or "")
             if action == "approve" and status == "done":
                 succeeded.add(txid)
+            if (
+                action == "approve"
+                and source == "auto_wd"
+                and status in {"queued", "processing", "confirming"}
+            ):
+                awd_busy.add(txid)
             if action == "approve" and status in {"failed", "confirming"} and row["error"]:
                 failed.setdefault(txid, []).append(str(row["error"]))
                 failed_id.setdefault(txid, int(row["id"] or 0))
         approved = {"1", "approved", "approve", "ok"}
         for item in items:
             txid = str(item.get("txid") or "")
+            if txid in awd_busy and txid not in succeeded:
+                item["awd_busy"] = True
+                if str(item.get("status") or "").strip().lower() in {"pending", "0", ""}:
+                    item["status"] = "processing"
             if txid in succeeded or txid not in failed:
                 continue
             message = _best_tf_error(failed[txid])

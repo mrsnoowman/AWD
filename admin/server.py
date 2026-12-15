@@ -216,6 +216,15 @@ class ActionConfirmBody(BaseModel):
     error: str = ""
 
 
+class AwdProgressBody(BaseModel):
+    client_id: str
+    client_key: str
+    txid: str
+    message: str = ""
+    clear: bool = False
+    ok: bool | None = None
+
+
 class WithdrawOpenBody(BaseModel):
     client_id: str
     client_key: str
@@ -782,6 +791,24 @@ def api_worker_action_confirming(body: ActionConfirmBody):
     if not store.mark_action_confirming(body.action_id, error=body.error, client_id=body.client_id):
         raise HTTPException(404, "Action not found")
     return {"ok": True}
+
+
+@app.post("/api/worker/awd-progress")
+def api_worker_awd_progress(body: AwdProgressBody):
+    err, _ = store.validate_client(body.client_id, body.client_key)
+    if err:
+        raise HTTPException(403, err)
+    txid = (body.txid or "").strip()
+    if not txid or txid.startswith("alert:"):
+        raise HTTPException(400, "txid wajib")
+    row = store.set_awd_progress(
+        body.client_id,
+        txid,
+        body.message or "",
+        clear=bool(body.clear),
+        ok=body.ok,
+    )
+    return {"ok": True, "item": row}
 
 
 @app.post("/api/worker/actions/claim")

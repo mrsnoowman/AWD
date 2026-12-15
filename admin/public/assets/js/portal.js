@@ -446,6 +446,21 @@
     return { kind, label: String(raw || "—"), badge: "badge-info", icon: "info" };
   }
 
+  function awdBusy(w) {
+    if (w?.awd_busy) return true;
+    const text = String(w?.action_error || "");
+    if (/^Auto WD:/i.test(text)) return true;
+    if (/Timeout menunggu hasil TF/i.test(text) && statusKind(w?.status) !== "approved") return true;
+    return false;
+  }
+
+  function rowStatusMeta(w) {
+    if (awdBusy(w) && statusKind(w.status) !== "approved" && statusKind(w.status) !== "rejected") {
+      return { kind: "processing", label: "Diproses", badge: "badge-info", icon: "loader" };
+    }
+    return statusMeta(w.status);
+  }
+
   function fmtAmount(v) {
     return parseAmount(v).toLocaleString("id-ID");
   }
@@ -461,6 +476,9 @@
   }
 
   function viaMeta(w) {
+    if (awdBusy(w) && statusKind(w.status) !== "approved" && statusKind(w.status) !== "rejected") {
+      return { key: "auto", label: "Auto WD" };
+    }
     if (statusKind(w.status) !== "approved") return null;
     const by = String(w.approved_by || "");
     if (by === "auto") return { key: "auto", label: "Auto WD" };
@@ -480,12 +498,14 @@
       autoAmount: 0, manualAmount: 0, autoCount: 0, manualCount: 0,
     };
     for (const w of items) {
-      const kind = statusKind(w.status);
+      const kind = awdBusy(w) && statusKind(w.status) !== "approved" && statusKind(w.status) !== "rejected"
+        ? "processing"
+        : statusKind(w.status);
       const amt = parseAmount(w.amount);
       if (kind === "pending") stats.pending += 1;
       else if (kind === "approved") {
         stats.approved += 1;
-        if (viaMeta(w)?.key === "auto") {
+        if (String(w.approved_by || "") === "auto") {
           stats.autoAmount += amt;
           stats.autoCount += 1;
         } else {
@@ -670,7 +690,7 @@
     const bar = $("#wd-bulk-bar");
     const countEl = $("#wd-bulk-count");
     const checkAll = $("#wd-check-all");
-    const pending = items.filter((w) => statusKind(w.status) === "pending");
+    const pending = items.filter((w) => statusKind(w.status) === "pending" && !awdBusy(w));
     const pendingIds = pending.map((w) => String(w.txid || "")).filter(Boolean);
     // drop selections that are no longer pending/visible
     for (const id of [...wdSelected]) {
@@ -689,6 +709,9 @@
   function actionButtons(w) {
     const kind = statusKind(w.status);
     const tx = esc(w.txid || "");
+    if (awdBusy(w) || kind === "processing") {
+      return `<span class="portal-act-wait">${awdBusy(w) ? "Auto WD memproses…" : "Menunggu worker…"}</span>`;
+    }
     if (kind === "pending") {
       return `<div class="portal-actions">
         <button type="button" class="portal-act portal-act-ok" data-act="approve" data-txid="${tx}" title="Approve di panel">
@@ -699,16 +722,13 @@
         </button>
       </div>`;
     }
-    if (kind === "processing") {
-      return `<span class="portal-act-wait">Menunggu worker…</span>`;
-    }
     return `<span class="portal-act-done">—</span>`;
   }
 
   function rowHtml(w, { withTrx = true, withCheck = true } = {}) {
-    const meta = statusMeta(w.status);
+    const meta = rowStatusMeta(w);
     const tx = String(w.txid || "");
-    const pending = statusKind(w.status) === "pending";
+    const pending = statusKind(w.status) === "pending" && !awdBusy(w);
     const checked = pending && wdSelected.has(tx) ? "checked" : "";
     const checkCell = withCheck
       ? `<td class="td-check">${pending
@@ -843,7 +863,7 @@
   }
 
   function pendingPreviewHtml() {
-    const pending = sortLikePanel(allRows.filter((w) => statusKind(w.status) === "pending")).slice(0, 6);
+    const pending = sortLikePanel(allRows.filter((w) => statusKind(w.status) === "pending" && !awdBusy(w))).slice(0, 6);
     return pending.map((w) => rowHtml(w, { withTrx: false, withCheck: false })).join("")
       || `<tr><td colspan="6" class="portal-empty"><div class="portal-empty-inner"><i data-lucide="circle-check"></i><div>Tidak ada pending</div></div></td></tr>`;
   }
@@ -935,7 +955,13 @@
   }
 
   function noteTfErrors(items) {
-    const rows = (items || []).filter((w) => visibleTfError(w));
+    const rows = (items || []).filter((w) => {
+      const text = visibleTfError(w);
+      if (!text) return false;
+      // Progress Auto WD bukan error — jangan toast sebagai gagal.
+      if (awdBusy(w) && (/^Auto WD:/i.test(text) || /Timeout menunggu hasil TF/i.test(text))) return false;
+      return true;
+    });
     const freshKeys = takeNew(
       "tferr",
       "me",
@@ -2329,7 +2355,7 @@
   });
   $("#wd-check-all")?.addEventListener("change", (e) => {
     const on = !!e.target.checked;
-    const pending = filteredRows().filter((w) => statusKind(w.status) === "pending");
+    const pending = filteredRows().filter((w) => statusKind(w.status) === "pending" && !awdBusy(w));
     for (const w of pending) {
       const id = String(w.txid || "");
       if (!id) continue;

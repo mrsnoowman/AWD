@@ -13,6 +13,7 @@ from .license import (
     mark_tf_confirming,
     push_withdrawals,
     report_action_result,
+    report_awd_progress,
     sync_open_withdrawals,
 )
 from .panel_client import PanelError
@@ -248,8 +249,14 @@ class WithdrawPoller:
                 self._tf_done.add(txid)
                 if time.monotonic() < self._tf_retry_at.get(txid, 0):
                     continue
+                via = "auto" if str(item.get("source") or "") == "auto_wd" else "manual"
                 try:
-                    self._approve_on_panel(txid, {"id": txid}, label_prefix="APPROVE+TF", approved_by="manual")
+                    self._approve_on_panel(
+                        txid,
+                        {"id": txid},
+                        label_prefix="AUTO WD TF" if via == "auto" else "APPROVE+TF",
+                        approved_by=via,
+                    )
                 except PanelError as e:
                     if _already_off_pending(e):
                         report_action_result(self.settings, action_id, ok=True)
@@ -259,7 +266,7 @@ class WithdrawPoller:
                     self._tf_retry_at[txid] = time.monotonic() + 180
                     continue
                 report_action_result(self.settings, action_id, ok=True)
-                log.info("TF timeout pulih %s trxid=%s", txid, trxid)
+                log.info("TF timeout pulih %s trxid=%s via=%s", txid, trxid, via)
             elif st in STATUS_FAIL:
                 report_action_result(
                     self.settings,
@@ -481,25 +488,47 @@ class WithdrawPoller:
                 # di atas max → tunggu Approve manual di portal
                 continue
             self._auto_done.add(txid)
+            report_awd_progress(self.settings, txid, "Auto WD: mengirim transfer…")
             try:
                 tf = self._transfer_wd(row)
+                pp_trx = str(tf.get("trxid") or tf.get("kode") or "")
                 log.info(
                     "auto-wd TF OK %s amount=%s (range %s-%s) trxid=%s",
                     txid,
                     amt,
                     lo,
                     hi,
-                    tf.get("trxid") or tf.get("kode"),
+                    pp_trx,
                 )
+                if pp_trx:
+                    report_awd_progress(
+                        self.settings,
+                        txid,
+                        f"Auto WD: transfer terkirim, menunggu approve panel (TRX-{pp_trx})",
+                    )
                 self._approve_on_panel(txid, row, label_prefix="AUTO WD TF", approved_by="auto")
+                report_awd_progress(self.settings, txid, "", clear=True, ok=True)
             except PermataPayError as e:
                 log.warning("auto-wd TF %s failed: %s", txid, e)
+                err = str(e)
                 if _destination_rejected(e):
+                    report_awd_progress(self.settings, txid, err, clear=True, ok=False)
                     self._reject_failed_transfer(txid, 0, e)
+                elif err.startswith("Timeout menunggu hasil TF"):
+                    # Tetap tampil "sedang diproses" + ikut recovery timeout.
+                    report_awd_progress(self.settings, txid, err)
+                    self._auto_done.discard(txid)
                 else:
+                    report_awd_progress(self.settings, txid, f"Auto WD: {err}")
                     self._auto_done.discard(txid)
             except PanelError as e:
                 log.warning("auto-wd panel approve %s failed (TF mungkin sudah sukses): %s", txid, e)
-            except Exception:
+                report_awd_progress(
+                    self.settings,
+                    txid,
+                    f"Auto WD: transfer sudah terkirim, menunggu konfirmasi panel ({e})",
+                )
+            except Exception as e:
                 self._auto_done.discard(txid)
+                report_awd_progress(self.settings, txid, f"Auto WD: gagal memproses ({e})")
                 log.exception("auto-wd error")
