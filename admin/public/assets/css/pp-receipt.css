@@ -146,8 +146,14 @@
 }
 
 .pp-dep-hl--amt {
-  color: #5eead4;
-  font-size: 1.08em;
+  color: #ecfdf5;
+  background: #0f766e;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 1.1em;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #5eead4 40%, transparent);
 }
 
 .pp-dep-hl--bank {
