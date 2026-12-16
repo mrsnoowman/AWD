@@ -3120,10 +3120,8 @@
         amount,
         summary: ppDepositInstrSummary(ticketMsg, [
           { label: "Ref tiket", html: ppCopyChip(data.refid, "Ref tiket") },
-        ]),
-        rows: [
           { label: "Waktu", html: esc(ppNow()) },
-        ],
+        ]),
         message: ticketMsg,
         messageLabel: "Instruksi transfer",
         actions: `
