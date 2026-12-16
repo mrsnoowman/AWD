@@ -146,23 +146,28 @@
 }
 
 .pp-dep-hl--amt {
-  color: #0f766e;
-  font-size: 1.06em;
+  color: #5eead4;
+  font-size: 1.08em;
 }
 
 .pp-dep-hl--bank {
-  color: #1d4ed8;
+  color: #93c5fd;
   text-transform: uppercase;
 }
 
 .pp-dep-hl--rek {
-  color: #1e3a8a;
+  color: #e0f2fe;
+  background: color-mix(in srgb, #38bdf8 22%, transparent);
+  padding: 1px 6px;
+  border-radius: 5px;
   font-variant-numeric: tabular-nums;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.05em;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #7dd3fc 35%, transparent);
 }
 
 .pp-dep-hl--name {
-  color: #9a3412;
+  color: #fdba74;
 }
 
 .pp-dep-hl--warn {
