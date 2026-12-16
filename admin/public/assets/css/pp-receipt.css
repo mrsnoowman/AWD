@@ -166,11 +166,13 @@
 }
 
 .pp-dep-hl--warn {
-  color: #92400e;
-  background: color-mix(in srgb, #f59e0b 22%, transparent);
-  padding: 0 5px;
-  border-radius: 5px;
+  color: #fff7ed;
+  background: #c2410c;
+  padding: 1px 7px;
+  border-radius: 6px;
   font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #fdba74 45%, transparent);
 }
 
 .pp-dep-hl-hint {
@@ -179,7 +181,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #b45309;
+  color: #fdba74;
 }
 
 .pp-dep-msg {
