@@ -12,14 +12,54 @@
   let workerQuery = "";
   let workerFilter = "";
   let histRows = [];
+  let histStamp = "";
+  let histStampClient = "";
   let ppStatus = null;
+  let ppStores = [];
+  let ppClientId = sessionStorage.getItem("awd_admin_pp_client") || "";
+  let adminSection = "clients";
   const WORKER_ONLINE_MS = 90_000;
 
   const $ = (sel, root = document) => root.querySelector(sel);
+
+  function setHtml(el, html) {
+    if (!el) return false;
+    if (el.dataset.snap === html && el.dataset.snapLive === "1") return false;
+    el.dataset.snap = html;
+    el.dataset.snapLive = "1";
+    el.innerHTML = html;
+    return true;
+  }
+
+  function holdTable(el, html) {
+    if (!el) return;
+    el.dataset.snapLive = "0";
+    el.innerHTML = html;
+  }
+
+  function uiBusy() {
+    return !$("#confirm-root")?.classList.contains("hidden") || !$("#modal-root")?.classList.contains("hidden");
+  }
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-  function lucideCreate() {
-    if (window.lucide) window.lucide.createIcons();
+  function swapLucide(el, name) {
+    if (!el || !name) return;
+    const node = document.createElement("i");
+    if (el.id) node.id = el.id;
+    node.setAttribute("data-lucide", name);
+    el.replaceWith(node);
+  }
+
+  function lucideCreate(root) {
+    if (!window.lucide || typeof window.lucide.createIcons !== "function") return;
+    const scope = root && typeof root.querySelector === "function" ? root : document;
+    if (!scope.querySelector("i[data-lucide], span[data-lucide]")) return;
+    scope.querySelectorAll("svg[data-lucide]").forEach((el) => el.removeAttribute("data-lucide"));
+    try {
+      window.lucide.createIcons({ root: scope });
+    } catch (_) {
+      window.lucide.createIcons();
+    }
   }
 
   function esc(v) {
@@ -37,6 +77,268 @@
     host.appendChild(el);
     lucideCreate();
     setTimeout(() => el.remove(), 3200);
+  }
+
+  const liveSeen = {};
+
+  function takeNew(bucket, scope, keys) {
+    const slot = `${bucket}:${scope || "me"}`;
+    const clean = keys.map((k) => String(k || "")).filter(Boolean);
+    if (!liveSeen[slot]) {
+      liveSeen[slot] = new Set(clean);
+      return [];
+    }
+    const prev = liveSeen[slot];
+    const fresh = clean.filter((k) => !prev.has(k));
+    clean.forEach((k) => prev.add(k));
+    return fresh;
+  }
+
+  function playNoticeSound(tone) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!playNoticeSound.ctx) playNoticeSound.ctx = new AudioCtx();
+    const ctx = playNoticeSound.ctx;
+    if (ctx.state === "suspended") {
+      ctx.resume().then(() => {
+        if (ctx.state === "running") playNoticeSound(tone);
+      });
+      return;
+    }
+    if (ctx.state !== "running") return;
+    const nowMs = Date.now();
+    if (nowMs - (playNoticeSound.at || 0) < 800) return;
+    playNoticeSound.at = nowMs;
+    const now = ctx.currentTime;
+    const notes = tone === "warn" ? [784, 988, 1318] : tone === "ok" ? [659, 880] : [523, 784];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const over = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const overGain = ctx.createGain();
+      osc.type = "triangle";
+      over.type = "sine";
+      osc.frequency.value = freq;
+      over.frequency.value = freq * 2;
+      overGain.gain.value = 0.34;
+      const start = now + i * 0.13;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.9, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.62);
+      osc.connect(gain);
+      over.connect(overGain);
+      overGain.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      over.start(start);
+      osc.stop(start + 0.66);
+      over.stop(start + 0.66);
+    });
+  }
+
+  document.addEventListener("pointerdown", () => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!playNoticeSound.ctx) playNoticeSound.ctx = new AudioCtx();
+    playNoticeSound.ctx.resume();
+  }, { passive: true });
+
+  function liveNotice({ title, detail = "", amount = "", tone = "info", icon = "bell", section = "" }) {
+    const host = $("#live-host");
+    if (!host) return;
+    playNoticeSound(tone);
+    const el = document.createElement("article");
+    el.className = `live-note live-note--${tone}`;
+    el.setAttribute("role", "status");
+    el.innerHTML = `
+      <button type="button" class="live-note-x" data-live-close aria-label="Tutup"><i data-lucide="x"></i></button>
+      <span class="live-note-icon"><i data-lucide="${icon}"></i></span>
+      <span class="live-note-copy">
+        <span class="live-note-top">
+          <strong class="live-note-title">${esc(title)}</strong>
+          ${amount ? `<span class="live-note-amount">${esc(amount)}</span>` : ""}
+        </span>
+        ${detail ? `<span class="live-note-detail">${esc(detail)}</span>` : ""}
+      </span>
+      <span class="live-note-bar" aria-hidden="true"></span>`;
+    const dismiss = () => {
+      if (el.dataset.out) return;
+      el.dataset.out = "1";
+      el.classList.add("is-out");
+      setTimeout(() => el.remove(), 200);
+    };
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-live-close]")) {
+        e.preventDefault();
+        dismiss();
+        return;
+      }
+      if (section) showSection(section);
+      dismiss();
+    });
+    host.prepend(el);
+    while (host.children.length > 3) host.lastElementChild.remove();
+    lucideCreate();
+    setTimeout(dismiss, 7000);
+  }
+
+  function noteWithdrawals(scope, items) {
+    const freshKeys = takeNew("wd", scope, (items || []).map((w) => w.txid || w.id));
+    if (!freshKeys.length) return;
+    const fresh = items.filter((w) => freshKeys.includes(String(w.txid || w.id || "")));
+    const pending = fresh.filter((w) => statusKind(w.status) === "pending");
+    const focus = pending.length ? pending : fresh;
+    const sum = focus.reduce((a, w) => a + parseAmount(w.amount), 0);
+    const shop = clients.find((c) => c.id === scope);
+    if (focus.length === 1) {
+      const w = focus[0];
+      liveNotice({
+        title: pending.length ? "Withdraw baru" : "History WD berubah",
+        detail: [shop?.name, w.username].filter(Boolean).join(" · ") || "Member",
+        amount: fmtRp(parseAmount(w.amount)),
+        tone: pending.length ? "warn" : "info",
+        icon: "banknote",
+        section: "history",
+      });
+      return;
+    }
+    liveNotice({
+      title: `${focus.length} withdraw baru`,
+      detail: shop?.name || (pending.length ? "Menunggu diproses" : "Masuk ke history"),
+      amount: fmtRp(sum),
+      tone: pending.length ? "warn" : "info",
+      icon: "layers",
+      section: "history",
+    });
+  }
+
+  function visibleTfError(w) {
+    const text = String(w?.action_error || "");
+    if (!text) return "";
+    if (statusKind(w.status) === "approved" && /masih dicek/i.test(text)) return "";
+    return text.replace(/\s*lalu reject jika nomornya tidak valid\.?/i, "").trim();
+  }
+
+  function noteTfErrors(scope, items) {
+    const rows = (items || []).filter((w) => visibleTfError(w));
+    const freshKeys = takeNew(
+      "tferr",
+      scope,
+      rows.map((w) => `${w.txid}:${w.action_error_id || w.action_error}`),
+    );
+    if (!freshKeys.length) return;
+    const fresh = rows.filter((w) => freshKeys.includes(`${w.txid}:${w.action_error_id || w.action_error}`));
+    const w = fresh[0];
+    const shop = clients.find((c) => c.id === scope);
+    liveNotice({
+      title: fresh.length === 1 ? "Transfer gagal" : `${fresh.length} transfer gagal`,
+      detail: fresh.length === 1
+        ? [shop?.name, w.username, w.action_error].filter(Boolean).join(" · ")
+        : (shop?.name || "Lihat alasan di history"),
+      amount: fresh.length === 1 ? fmtRp(parseAmount(w.amount)) : "",
+      tone: "warn",
+      icon: "circle-alert",
+      section: "history",
+    });
+  }
+
+  function noteSaldo(scope, value) {
+    if (value == null || value === "") return;
+    const next = Number(value);
+    if (!Number.isFinite(next)) return;
+    const slot = `saldo:${scope || "me"}`;
+    const prev = liveSeen[slot];
+    liveSeen[slot] = next;
+    if (prev == null || prev === next) return;
+    const diff = next - prev;
+    const shop = clients.find((c) => c.id === scope);
+    liveNotice({
+      title: diff > 0 ? "Saldo bertambah" : "Saldo berkurang",
+      detail: shop?.name ? `${shop.name} · ${fmtRp(prev)} menjadi ${fmtRp(next)}` : `${fmtRp(prev)} menjadi ${fmtRp(next)}`,
+      amount: `${diff > 0 ? "+" : "−"}${fmtRp(Math.abs(diff))}`,
+      tone: diff > 0 ? "ok" : "warn",
+      icon: diff > 0 ? "trending-up" : "trending-down",
+      section: "saldo",
+    });
+  }
+
+  function noteDeposits(scope, items) {
+    const freshKeys = takeNew("dep", scope, (items || []).map((it) => it.refid));
+    if (!freshKeys.length) return;
+    const fresh = items.filter((it) => freshKeys.includes(String(it.refid || "")));
+    const ok = fresh.filter((it) => Number(it.status) === 20);
+    const shop = clients.find((c) => c.id === scope);
+    if (fresh.length === 1) {
+      const it = fresh[0];
+      liveNotice({
+        title: Number(it.status) === 20 ? "Deposit masuk" : "Tiket deposit baru",
+        detail: [shop?.name, it.refid].filter(Boolean).join(" · "),
+        amount: it.amount != null ? fmtRp(it.amount) : "",
+        tone: Number(it.status) === 20 ? "ok" : "info",
+        icon: "ticket",
+        section: "riwayat-deposit",
+      });
+      return;
+    }
+    liveNotice({
+      title: `${fresh.length} deposit baru`,
+      detail: shop?.name || (ok.length ? `${ok.length} sukses` : "Tiket baru"),
+      tone: "ok",
+      icon: "tickets",
+      section: "riwayat-deposit",
+    });
+  }
+
+  function noteTransfers(scope, items) {
+    const freshKeys = takeNew("tf", scope, (items || []).map((it) => it.kode ?? it.trxid));
+    if (!freshKeys.length) return;
+    const fresh = items.filter((it) => freshKeys.includes(String(it.kode ?? it.trxid ?? "")));
+    const one = fresh[0];
+    const shop = clients.find((c) => c.id === scope);
+    if (fresh.length === 1 && one) {
+      const harga = one.harga != null ? one.harga : one.qty;
+      liveNotice({
+        title: "Transfer baru",
+        detail: [shop?.name, ppProductLabel(one.kode_produk || one.product || "")].filter(Boolean).join(" · "),
+        amount: harga != null ? fmtRp(harga) : "",
+        tone: Number(one.status) === 20 ? "ok" : "info",
+        icon: "send",
+        section: "riwayat-tf",
+      });
+      return;
+    }
+    liveNotice({
+      title: `${fresh.length} transfer baru`,
+      detail: shop?.name || "Masuk ke riwayat",
+      tone: "info",
+      icon: "send",
+      section: "riwayat-tf",
+    });
+  }
+
+  function noteWorkers(list) {
+    const snap = (list || []).map((c) => `${c.id}:${workerStatus(c).kind}`).join("|");
+    if (liveSeen.workers == null) {
+      liveSeen.workers = snap;
+      return;
+    }
+    if (liveSeen.workers === snap) return;
+    const prev = new Map(String(liveSeen.workers).split("|").filter(Boolean).map((s) => {
+      const i = s.lastIndexOf(":");
+      return [s.slice(0, i), s.slice(i + 1)];
+    }));
+    liveSeen.workers = snap;
+    const changed = (list || []).filter((c) => prev.has(c.id) && prev.get(c.id) !== workerStatus(c).kind);
+    if (!changed.length) return;
+    const c = changed[0];
+    const st = workerStatus(c);
+    liveNotice({
+      title: changed.length === 1 ? `Worker ${st.label.toLowerCase()}` : `${changed.length} worker berubah`,
+      detail: changed.length === 1 ? (c.name || c.id) : "Status worker diperbarui",
+      tone: st.kind === "online" ? "ok" : "warn",
+      icon: st.kind === "online" ? "wifi" : "wifi-off",
+      section: "workers",
+    });
   }
 
   let confirmResolver = null;
@@ -83,16 +385,8 @@
       root.classList.remove("awd-confirm--ok", "awd-confirm--danger", "closing", "hidden");
       root.classList.add(variant === "danger" ? "awd-confirm--danger" : "awd-confirm--ok");
       root.setAttribute("aria-hidden", "false");
-      const iconEl = $("#confirm-icon");
-      if (iconEl) {
-        iconEl.setAttribute("data-lucide", icon);
-        iconEl.innerHTML = "";
-      }
-      const okIconEl = $("#confirm-ok-icon");
-      if (okIconEl) {
-        okIconEl.setAttribute("data-lucide", okIcon);
-        okIconEl.innerHTML = "";
-      }
+      swapLucide($("#confirm-icon"), icon);
+      swapLucide($("#confirm-ok-icon"), okIcon);
       lucideCreate();
       setTimeout(() => $("#confirm-ok")?.focus(), 40);
     });
@@ -192,37 +486,65 @@
     });
   }
 
+  const SECTION_ALIAS = {
+    "pp-deposit": "deposit",
+    "pp-deposits": "riwayat-deposit",
+    "pp-send": "kirim",
+    "pp-riwayat": "riwayat-tf",
+    "pp-history": "riwayat-tf",
+    permatapay: "saldo",
+  };
+
+  function sectionFromLocation(fallback) {
+    const raw = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
+    const name = SECTION_ALIAS[raw] || raw;
+    return name && document.getElementById(`section-${name}`) ? name : fallback;
+  }
+
   function showSection(name) {
+    if (!document.getElementById(`section-${name}`)) name = "clients";
+    adminSection = name;
+    const next = `#${name}`;
+    if (location.hash !== next) history.replaceState(null, "", next);
     $$(".section").forEach((s) => s.classList.add("hidden"));
     $(`#section-${name}`)?.classList.remove("hidden");
     $$(".sb-item").forEach((b) => b.classList.toggle("is-on", b.dataset.section === name));
     const titles = {
       clients: ["Toko", "Kelola toko & portal WD"],
-      permatapay: ["Saldo", "Saldo transfer H2H"],
-      "pp-send": ["Kirim TF", "Transfer manual ke rekening"],
-      "pp-history": ["Riwayat TF", "Transaksi & webhook transfer"],
-      "pp-deposit": ["Deposit", "Tiket top-up saldo transfer"],
+      saldo: ["Saldo", "Saldo transfer per toko"],
+      kirim: ["Kirim TF", "Transfer dari saldo toko"],
+      "riwayat-tf": ["History TF", "Riwayat transfer toko yang dipilih"],
+      deposit: ["Deposit", "Top-up saldo toko yang dipilih"],
+      "riwayat-deposit": ["History Deposit", "Tiket top-up toko yang dipilih"],
       workers: ["Workers", "Status worker per toko"],
       history: ["History WD", "Riwayat withdraw per toko"],
-      howto: ["Cara pakai", "Alur setup AutoWD"],
+      howto: ["Cara pakai", "Alur setup JAMURAWD"],
     };
-    const [t, s] = titles[name] || ["AutoWD", ""];
+    const [t, s] = titles[name] || ["JAMURAWD", ""];
     $("#topbar-title").textContent = t;
     $("#topbar-sub").textContent = s;
-    if (name === "history") loadHistory();
-    if (name === "workers") renderWorkers();
-    if (name === "permatapay") loadPermataPay(true);
-    if (name === "pp-history") {
-      initPpHistDates();
-      loadPpHistory();
-      loadPpWebhooks();
+    if (name === "history") {
+      ensureRange("awd");
+      loadHistory();
     }
-    if (name === "pp-send") {
+    if (name === "workers") renderWorkers();
+    if (name === "saldo") loadPermataPay(true);
+    if (name === "riwayat-tf") {
+      ensureRange("atf");
+      loadPermataPay(true).then(() => {
+        loadPpHistory();
+        loadPpWebhooks();
+      });
+    }
+    if (name === "kirim") {
       loadPermataPay(true).then(() => renderSendPage());
     }
-    if (name === "pp-deposit") {
+    if (name === "deposit") {
       loadPermataPay(true).then(() => renderDepositPage());
       syncDepositPreview();
+    }
+    if (name === "riwayat-deposit") {
+      loadPermataPay(false).then(() => loadAdminDeposits());
     }
     document.documentElement.classList.remove("sidebar-open");
     lucideCreate();
@@ -263,7 +585,7 @@
   function ppActionItems(d) {
     const items = [];
     if (!d.configured) {
-      items.push({ title: "Lengkapi kredensial", detail: "Isi USERNAME, APIKEY, dan MEMBER_ID di file .env" });
+      items.push({ title: "Hubungkan akun toko", detail: "Isi akun saldo dari portal toko ini. Setiap toko punya saldo sendiri." });
     }
     if (d.api_status === "ip_blocked") {
       items.push({ title: "Whitelist IP server", detail: "Daftarkan IP public server ini di akun mitra H2H agar saldo bisa dibaca" });
@@ -275,53 +597,93 @@
       items.push({ title: "Saldo belum bisa dibaca", detail: d.hint || d.message || "Refresh atau cek status API" });
     }
     if (d.configured && !d.pin_ready) {
-      items.push({ title: "Isi PIN & password", detail: "Tambahkan PERMATAPAY_PIN dan PERMATAPAY_PASSWORD di .env agar transfer jalan" });
+      items.push({ title: "Isi PIN & password", detail: "Lengkapi PIN dan password di portal toko agar top-up dan transfer bisa jalan." });
     }
     return items;
+  }
+
+  function setPpClient(id) {
+    ppClientId = id || "";
+    sessionStorage.setItem("awd_admin_pp_client", ppClientId);
+    $$(".pp-store-select").forEach((sel) => {
+      sel.value = ppClientId;
+    });
+  }
+
+  function fillStoreSelects() {
+    const html = ppStores.length
+      ? ppStores.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.configured ? "" : " · belum dihubungkan"}</option>`).join("")
+      : `<option value="">Belum ada toko</option>`;
+    $$(".pp-store-select").forEach((sel) => {
+      sel.innerHTML = html;
+      if (ppClientId) sel.value = ppClientId;
+    });
   }
 
   function renderPermataPayDash() {
     const host = $("#pp-dash-card");
     if (!host) return;
-    const d = ppStatus;
-    if (!d) {
+    if (!ppStores.length && !ppStatus) {
       host.innerHTML = `
         <div class="pp-dash-loading">
           <i data-lucide="loader" class="spin"></i>
-          <span>Memuat saldo transfer…</span>
+          <span>Memuat saldo per toko…</span>
         </div>`;
       lucideCreate();
       return;
     }
-    const ready = ppReadyTone(d);
-    const saldo = d.api_ok && d.saldo != null ? fmtRp(d.saldo) : "Rp —";
-    const meta = d.api_ok
-      ? `Diperbarui ${fmtAgo(d.checked_at)}`
-      : (d.hint || d.message || "Saldo belum tersedia");
+    const cards = ppStores.map((s) => {
+      const saldo = s.api_ok && s.saldo != null ? fmtRp(s.saldo) : (s.configured ? "Memuat…" : "Rp —");
+      let note = "Belum dihubungkan";
+      let tone = "neutral";
+      if (s.api_ok) {
+        note = "Terhubung";
+        tone = "ok";
+      } else if (s.configured && (s.api_status === "idle" || s.api_status === "unknown" || !s.api_status)) {
+        note = "Memuat…";
+        tone = "neutral";
+      } else if (s.configured && s.api_status === "ip_blocked") {
+        note = "IP belum diizinkan";
+        tone = "warn";
+      } else if (s.configured && s.api_status === "auth_error") {
+        note = "Akun ditolak";
+        tone = "danger";
+      } else if (s.configured) {
+        note = "Saldo belum terbaca";
+        tone = "warn";
+      }
+      return `
+        <button type="button" class="pp-store-card" data-pp-client="${esc(s.id)}">
+          <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+          <span class="pp-store-copy">
+            <span class="pp-store-name">${esc(s.name)}</span>
+            <strong>${esc(saldo)}</strong>
+          </span>
+          <span class="pp-pill pp-pill--${tone}">${esc(note)}</span>
+          <i data-lucide="chevron-right" class="pp-store-go" aria-hidden="true"></i>
+        </button>`;
+    }).join("");
     host.innerHTML = `
-      <div class="pp-dash pp-dash--kpi">
+      <div class="pp-dash pp-dash--stores">
         <div class="pp-dash-kpi-top">
           <div class="pp-dash-kpi-label">
             <span class="pp-dash-mark"><i data-lucide="wallet"></i></span>
-            <span>Saldo Transfer</span>
+            <span>Saldo per toko</span>
           </div>
-          <div class="pp-dash-trail">
-            <span class="pp-pill pp-pill--${ready.tone}"><i data-lucide="${ready.icon}"></i>${esc(ready.label)}</span>
-            <div class="pp-dash-actions">
-              <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" id="pp-dash-refresh" title="Refresh">
-                <i data-lucide="refresh-cw"></i>
-              </button>
-              <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-section-jump="permatapay" title="Detail">
-                <i data-lucide="arrow-right"></i>
-              </button>
-            </div>
-          </div>
+          <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" id="pp-dash-refresh" title="Refresh">
+            <i data-lucide="refresh-cw"></i>
+          </button>
         </div>
-        <div class="pp-dash-saldo">${esc(saldo)}</div>
-        <div class="pp-dash-sub">${esc(meta)}</div>
+        <div class="pp-store-grid">${cards || `<div class="pp-dash-sub">Belum ada toko</div>`}</div>
       </div>`;
     lucideCreate();
     $("#pp-dash-refresh")?.addEventListener("click", () => loadPermataPay(true));
+    $$("[data-pp-client]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setPpClient(btn.dataset.ppClient);
+        showSection("saldo");
+      });
+    });
   }
 
   function renderPermataPayPage() {
@@ -340,32 +702,76 @@
     const ready = ppReadyTone(d);
     const meta = ppStatusMeta(d.api_status);
     const saldo = d.api_ok && d.saldo != null ? fmtRp(d.saldo) : "Rp —";
+    const account = [d.username, d.member_id].filter(Boolean).join(" · ") || d.client_name || "—";
+    hero.classList.add("pp-saldo-board");
     hero.innerHTML = `
       <div class="pp-hero-glow" aria-hidden="true"></div>
-      <div class="pp-hero-balance">
-        <div class="pp-hero-kicker">Saldo tersedia</div>
-        <div class="pp-hero-saldo">${esc(saldo)}</div>
-        <div class="pp-hero-foot">
-          <span class="pp-pill pp-pill--${ready.tone}"><i data-lucide="${ready.icon}"></i>${esc(ready.label)}</span>
-          <span class="pp-hero-meta">Diperbarui ${esc(fmtAgo(d.checked_at))}</span>
+      <div class="pp-saldo-main">
+        <span class="portal-saldo-mark" aria-hidden="true"><i data-lucide="wallet"></i></span>
+        <div class="pp-hero-balance">
+          <div class="pp-hero-kicker">Saldo ${esc(d.client_name || "toko ini")}</div>
+          <div class="pp-hero-saldo">${esc(saldo)}</div>
+          <div class="pp-hero-foot">
+            <span class="pp-pill pp-pill--${ready.tone}"><i data-lucide="${ready.icon}"></i>${esc(ready.label)}</span>
+            <span class="pp-hero-meta">Diperbarui ${esc(fmtAgo(d.checked_at))}</span>
+          </div>
+        </div>
+      </div>
+      <aside class="pp-saldo-side">
+        <div class="pp-saldo-side-top">
+          <div>
+            <div class="pp-metric-label">Akun toko</div>
+            <div class="pp-saldo-account">${esc(account)}</div>
+          </div>
+        </div>
+        <div class="pp-saldo-facts">
+          <div class="pp-saldo-fact">
+            <span class="pp-saldo-fact-icon" aria-hidden="true"><i data-lucide="wifi"></i></span>
+            <span>
+              <span class="pp-metric-label">Koneksi</span>
+              <strong class="pp-metric-value pp-metric-value--${meta.tone}">${esc(meta.label)}</strong>
+            </span>
+          </div>
+          <div class="pp-saldo-fact">
+            <span class="pp-saldo-fact-icon" aria-hidden="true"><i data-lucide="send"></i></span>
+            <span>
+              <span class="pp-metric-label">Transfer Auto WD</span>
+              <strong class="pp-metric-value pp-metric-value--${d.tf_ready ? "ok" : "warn"}">${d.tf_ready ? "Aktif" : "Belum aktif"}</strong>
+            </span>
+          </div>
+          <div class="pp-saldo-fact">
+            <span class="pp-saldo-fact-icon" aria-hidden="true"><i data-lucide="key-round"></i></span>
+            <span>
+              <span class="pp-metric-label">Kredensial</span>
+              <strong class="pp-metric-value pp-metric-value--${d.configured ? "ok" : "warn"}">${d.configured ? "Terkonfigurasi" : "Belum lengkap"}</strong>
+            </span>
+          </div>
+        </div>
+      </aside>
+      <div class="pp-ledger-block">
+        <div class="hist-range" data-range-group="asaldo">
+          <span class="hist-range-label"><i data-lucide="calendar"></i><span>Tanggal</span></span>
+          <button type="button" class="hist-chip" data-range="today">Hari ini</button>
+          <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
+          <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
+          <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
+          <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
+          <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
+          <button type="button" class="hist-chip" data-range="custom">Rentang</button>
+        </div>
+        <div class="hist-custom hidden" data-range-custom="asaldo">
+          <input data-range-from="asaldo" class="input-style" type="date" title="Dari tanggal" />
+          <span>sampai</span>
+          <input data-range-to="asaldo" class="input-style" type="date" title="Sampai tanggal" />
+        </div>
+        <div class="pp-ledger">
+          <div class="pp-ledger-item"><span id="pp-ledger-label">Tertransfer hari ini</span><strong id="pp-ledger-out">Rp —</strong></div>
+          <div class="pp-ledger-item"><span>Total fee</span><strong id="pp-ledger-fee">Rp —</strong></div>
+          <div class="pp-ledger-item"><span>Total</span><strong id="pp-ledger-all">Rp —</strong><small id="pp-ledger-note"></small></div>
         </div>
       </div>`;
 
-    if (metrics) {
-      metrics.innerHTML = `
-        <article class="pp-metric">
-          <div class="pp-metric-label">Koneksi</div>
-          <div class="pp-metric-value pp-metric-value--${meta.tone}">${esc(meta.label)}</div>
-        </article>
-        <article class="pp-metric">
-          <div class="pp-metric-label">Transfer Auto WD</div>
-          <div class="pp-metric-value pp-metric-value--${d.tf_ready ? "ok" : "warn"}">${d.tf_ready ? "Aktif" : "Belum aktif"}</div>
-        </article>
-        <article class="pp-metric">
-          <div class="pp-metric-label">Kredensial</div>
-          <div class="pp-metric-value pp-metric-value--${d.configured ? "ok" : "warn"}">${d.configured ? "Terkonfigurasi" : "Belum dikonfigurasi"}</div>
-        </article>`;
-    }
+    if (metrics) metrics.innerHTML = "";
 
     if (actions) {
       const items = ppActionItems(d);
@@ -385,37 +791,120 @@
       } else {
         actions.className = "pp-actions-panel pp-actions-panel--ok";
         actions.innerHTML = `
-          <div class="pp-actions-head">
-            <i data-lucide="check-circle-2"></i>
-            <div>
-              <h2>Semua siap</h2>
-              <p>Saldo terbaca dan transfer Auto WD dapat berjalan otomatis.</p>
+          <div class="pp-saldo-ready">
+            <div class="pp-actions-head">
+              <i data-lucide="check-circle-2"></i>
+              <div>
+                <h2>Semua siap</h2>
+                <p>Saldo terbaca dan transfer Auto WD dapat berjalan otomatis.</p>
+              </div>
             </div>
+            <ul class="pp-saldo-ready-points">
+              <li>Saldo terbaca</li>
+              <li>Akun terhubung</li>
+              <li>Transfer dapat berjalan</li>
+            </ul>
           </div>`;
       }
     }
 
     const wh = $("#pp-webhook-url");
     if (wh) wh.textContent = `${location.origin}${d.webhook_path || "/api/h2h/webhook"}`;
+    const saldoKey = rangeReady.asaldo || "today";
+    setRange("asaldo", saldoKey, false);
+    if (saldoKey === "custom" && asaldoSpan[0]) {
+      const from = document.querySelector('[data-range-from="asaldo"]');
+      const to = document.querySelector('[data-range-to="asaldo"]');
+      if (from) from.value = asaldoSpan[0];
+      if (to) to.value = asaldoSpan[1] || asaldoSpan[0];
+    }
+    paintLedger();
+    ensureTodayLedger().catch(() => {});
     lucideCreate();
   }
 
+  function keepKnownSaldo(prev, next) {
+    if (!next) return prev || null;
+    if (next.api_ok && next.saldo != null) return next;
+    const hard = next.configured === false
+      || next.api_status === "not_configured"
+      || next.api_status === "auth_error"
+      || next.api_status === "ip_blocked";
+    if (!hard && prev && prev.api_ok && prev.saldo != null) {
+      return {
+        ...next,
+        saldo: prev.saldo,
+        api_ok: true,
+        api_status: "ok",
+        message: prev.message || "Sukses",
+        checked_at: prev.checked_at || next.checked_at,
+        tf_ready: prev.tf_ready,
+        pin_ready: next.pin_ready != null ? next.pin_ready : prev.pin_ready,
+      };
+    }
+    return next;
+  }
+
+  let ppLoadGen = 0;
+
   async function loadPermataPay(refresh = true) {
+    const gen = ++ppLoadGen;
+    let listed = null;
     try {
-      ppStatus = await api(`/api/admin/permatapay?refresh=${refresh ? 1 : 0}`);
+      listed = await api(`/api/admin/permatapay/stores?refresh=${refresh ? 1 : 0}`);
     } catch (e) {
+      if (gen !== ppLoadGen) return;
+      if (!ppStores.length) toast(e.message || "Gagal muat saldo toko", "err");
+    }
+    if (gen !== ppLoadGen) return;
+    if (listed && Array.isArray(listed.items)) {
+      const prev = new Map(ppStores.map((s) => [s.id, s]));
+      ppStores = listed.items.map((s) => keepKnownSaldo(prev.get(s.id), s));
+    }
+    if (!ppStores.some((s) => s.id === ppClientId)) {
+      const pick = ppStores.find((s) => s.configured) || ppStores[0];
+      ppClientId = pick?.id || "";
+      sessionStorage.setItem("awd_admin_pp_client", ppClientId);
+    }
+    fillStoreSelects();
+    if (!ppClientId) {
       ppStatus = {
         configured: false,
         api_ok: false,
-        api_status: "error",
-        message: e.message || "Gagal muat status",
+        api_status: "not_configured",
+        message: "Belum ada toko",
         checked_at: new Date().toISOString(),
       };
+    } else {
+      try {
+        const data = await api(`/api/admin/permatapay?client_id=${encodeURIComponent(ppClientId)}&refresh=${refresh ? 1 : 0}`);
+        if (gen !== ppLoadGen) return;
+        const prevStatus = ppStatus && ppStatus.client_id === ppClientId ? ppStatus : null;
+        ppStatus = keepKnownSaldo(prevStatus, data);
+      } catch (e) {
+        if (gen !== ppLoadGen) return;
+        if (!ppStatus || ppStatus.client_id !== ppClientId) {
+          ppStatus = {
+            configured: true,
+            api_ok: false,
+            api_status: "error",
+            message: e.message || "Gagal muat saldo",
+            client_id: ppClientId,
+            checked_at: new Date().toISOString(),
+          };
+        }
+      }
+      ppStores = ppStores.map((s) => {
+        if (s.id !== ppClientId || !ppStatus || ppStatus.saldo == null || !ppStatus.api_ok) return s;
+        if (s.api_ok && s.saldo != null) return s;
+        return { ...s, saldo: ppStatus.saldo, api_ok: true, api_status: "ok", message: ppStatus.message || s.message, checked_at: ppStatus.checked_at || s.checked_at };
+      });
     }
     renderPermataPayDash();
     renderPermataPayPage();
     if ($("#pp-dep-saldo")) renderDepositPage();
     if ($("#pp-send-saldo")) renderSendPage();
+    if (ppStatus?.api_ok && ppStatus.saldo != null) noteSaldo(ppClientId, ppStatus.saldo);
   }
 
   function isoDate(d) {
@@ -425,15 +914,154 @@
     return `${y}-${m}-${day}`;
   }
 
-  function initPpHistDates() {
-    const from = $("#pp-hist-from");
-    const to = $("#pp-hist-to");
-    if (!from || !to) return;
-    if (!to.value) to.value = isoDate(new Date());
-    if (!from.value) {
-      const d = new Date();
-      d.setDate(d.getDate() - 7);
-      from.value = isoDate(d);
+  function rangeBounds(key) {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    if (key === "today") return [today, today];
+    if (key === "yesterday") return [add(today, -1), add(today, -1)];
+    if (key === "week") {
+      const day = today.getDay();
+      const monday = add(today, day === 0 ? -6 : 1 - day);
+      return [monday, today];
+    }
+    if (key === "lastweek") {
+      const day = today.getDay();
+      const monday = add(today, day === 0 ? -6 : 1 - day);
+      return [add(monday, -7), add(monday, -1)];
+    }
+    if (key === "month") return [new Date(today.getFullYear(), today.getMonth(), 1), today];
+    if (key === "lastmonth") {
+      return [
+        new Date(today.getFullYear(), today.getMonth() - 1, 1),
+        new Date(today.getFullYear(), today.getMonth(), 0),
+      ];
+    }
+    return null;
+  }
+
+  const rangeReady = {};
+  function setRange(group, key, reload) {
+    const root = document.querySelector(`[data-range-group="${group}"]`);
+    if (!root) return;
+    root.querySelectorAll("[data-range]").forEach((btn) => btn.classList.toggle("is-on", btn.dataset.range === key));
+    document.querySelector(`[data-range-custom="${group}"]`)?.classList.toggle("hidden", key !== "custom");
+    const bounds = rangeBounds(key);
+    const from = document.querySelector(`[data-range-from="${group}"]`);
+    const to = document.querySelector(`[data-range-to="${group}"]`);
+    if (bounds && from && to) {
+      from.value = isoDate(bounds[0]);
+      to.value = isoDate(bounds[1]);
+    }
+    rangeReady[group] = key;
+    if (group === "asaldo" && bounds) {
+      asaldoSpan = [isoDate(bounds[0]), isoDate(bounds[1])];
+    }
+    if (!reload) return;
+    if (group === "awd") {
+      renderHistoryTable();
+      ensureWdFunds(true).catch(() => {});
+    }
+    if (group === "atf") loadPpHistory();
+    if (group === "asaldo") ensureTodayLedger(true);
+    if (group === "dep") renderDepositTable();
+  }
+
+  function ensureRange(group) {
+    if (rangeReady[group]) return;
+    setRange(group, "today", false);
+  }
+
+  function tfParts(it) {
+    const qty = Number(it.qty);
+    const harga = Number(it.harga);
+    const hasQty = Number.isFinite(qty);
+    const hasHarga = Number.isFinite(harga);
+    const nominal = hasQty ? qty : (hasHarga ? harga : 0);
+    const charged = hasHarga ? harga : nominal;
+    const fee = hasQty && hasHarga && harga >= qty ? harga - qty : 0;
+    return { nominal, charged, fee };
+  }
+
+  function sumSuccess(items) {
+    return (items || []).reduce((a, it) => {
+      if (Number(it.status) !== 20) return a;
+      const p = tfParts(it);
+      a.nominal += p.nominal;
+      a.fee += p.fee;
+      a.charged += p.charged;
+      a.count += 1;
+      return a;
+    }, { nominal: 0, fee: 0, charged: 0, count: 0 });
+  }
+
+  const LEDGER_WORD = {
+    today: "hari ini",
+    yesterday: "kemarin",
+    week: "minggu ini",
+    lastweek: "minggu lalu",
+    month: "bulan ini",
+    lastmonth: "bulan lalu",
+    custom: "rentang dipilih",
+  };
+
+  let ppTodayRaw = null;
+  let ppTodayAt = 0;
+  let ppTodayClient = "";
+  let ppLedgerKey = "";
+  let ppLedgerCapped = false;
+  let ppLedgerGen = 0;
+  let asaldoSpan = ["", ""];
+
+  function paintLedger() {
+    const stats = ppTodayRaw && ppTodayClient === ppClientId ? sumSuccess(ppTodayRaw) : null;
+    const out = $("#pp-ledger-out");
+    const fee = $("#pp-ledger-fee");
+    const all = $("#pp-ledger-all");
+    const label = $("#pp-ledger-label");
+    const note = $("#pp-ledger-note");
+    if (label) label.textContent = `Tertransfer ${LEDGER_WORD[rangeReady.asaldo] || "hari ini"}`;
+    if (!out) return;
+    out.textContent = stats ? fmtRp(stats.nominal) : "Rp —";
+    if (fee) fee.textContent = stats ? fmtRp(stats.fee) : "Rp —";
+    if (all) all.textContent = stats ? fmtRp(stats.charged) : "Rp —";
+    if (note) note.textContent = stats && ppLedgerCapped ? "Maks 1.000 transaksi" : "";
+  }
+
+  async function ensureTodayLedger(force = false) {
+    if (!ppStatus?.configured || !ppClientId) return;
+    ensureRange("asaldo");
+    const from = document.querySelector('[data-range-from="asaldo"]')?.value || isoDate(new Date());
+    const to = document.querySelector('[data-range-to="asaldo"]')?.value || from;
+    const client = ppClientId;
+    const key = `${client}|${from}|${to}`;
+    if (!force && ppTodayRaw && ppLedgerKey === key && Date.now() - ppTodayAt < 60000) {
+      paintLedger();
+      return;
+    }
+    const gen = ++ppLedgerGen;
+    if (force) {
+      const out = $("#pp-ledger-out");
+      const fee = $("#pp-ledger-fee");
+      const all = $("#pp-ledger-all");
+      const note = $("#pp-ledger-note");
+      if (out) out.textContent = "Rp …";
+      if (fee) fee.textContent = "Rp …";
+      if (all) all.textContent = "Rp …";
+      if (note) note.textContent = "";
+    }
+    try {
+      const q = new URLSearchParams({ client_id: client, tgl_awal: from, tgl_akhir: to, limit: "1000" });
+      const data = await api(`/api/admin/permatapay/history?${q}`);
+      if (gen !== ppLedgerGen || data.ok === false || client !== ppClientId) return;
+      ppTodayRaw = Array.isArray(data.items) ? data.items : [];
+      ppTodayClient = client;
+      ppLedgerKey = key;
+      ppLedgerCapped = ppTodayRaw.length >= 1000;
+      ppTodayAt = Date.now();
+      paintLedger();
+    } catch {
+      if (gen === ppLedgerGen) paintLedger();
     }
   }
 
@@ -609,7 +1237,7 @@
     const trxid = data?.trxid ? String(data.trxid) : "";
     const actions = [
       trxid
-        ? `<button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-pp-trx="${esc(trxid)}" data-section-jump="pp-history"><i data-lucide="scan-search"></i><span>Cek status</span></button>`
+        ? `<button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-pp-trx="${esc(trxid)}" data-section-jump="riwayat-tf"><i data-lucide="scan-search"></i><span>Cek status</span></button>`
         : "",
       `<button type="button" class="ptb-btn ptb-btn-primary ptb-btn-sm" id="pp-send-again"><i data-lucide="rotate-ccw"></i><span>${err ? "Coba lagi" : "Transfer lagi"}</span></button>`,
     ].join("");
@@ -636,68 +1264,270 @@
     return `${s.slice(0, 3)}…${s.slice(-3)}`;
   }
 
-  async function loadPpHistory() {
-    const tbody = $("#pp-hist-tbody");
-    const foot = $("#pp-hist-foot");
-    const count = $("#pp-hist-count");
+  function fmtWhen(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "—";
+    const d = new Date(s);
+    if (Number.isNaN(d.getTime())) return "—";
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).format(d);
+  }
+
+  function depositView(it) {
+    const msg = String(it?.message || "");
+    const n = Number(it?.status);
+    const pinRejected = /pin\s+yang\s+anda\s+masukkan\s+salah/i.test(msg);
+    if (pinRejected) return { label: "Gagal", tone: "danger", kind: "fail" };
+    const credited =
+      it?.saldo_after != null
+      || /ditambahkan/i.test(msg)
+      || /saldo sudah masuk/i.test(msg);
+    if (credited) return { label: "Saldo masuk", tone: "ok", kind: "in" };
+    if ([40, 43, 45, 46, 47, 50, 52, 55].includes(n)) return { label: "Gagal", tone: "danger", kind: "fail" };
+    if (/kadaluarsa/i.test(msg) && !/sebelum tiket kadaluarsa/i.test(msg)) return { label: "Kadaluarsa", tone: "danger", kind: "fail" };
+    return { label: "Menunggu TF", tone: "warn", kind: "wait" };
+  }
+
+  let depItems = [];
+
+  function depDay(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    const d = new Date(s.includes("T") ? s : s.replace(" ", "T"));
+    if (Number.isNaN(d.getTime())) return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : "";
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d);
+  }
+
+  function filteredDeposits() {
+    const key = rangeReady.dep || "all";
+    const status = $("#dep-status")?.value || "";
+    const ref = ($("#dep-ref")?.value || "").trim().toLowerCase();
+    const from = key === "all" ? "" : (document.querySelector('[data-range-from="dep"]')?.value || "");
+    const to = key === "all" ? "" : (document.querySelector('[data-range-to="dep"]')?.value || from);
+    return depItems.filter((it) => {
+      const view = depositView(it);
+      if (status && view.kind !== status) return false;
+      if (ref && !String(it.refid || "").toLowerCase().includes(ref)) return false;
+      if (from || to) {
+        const day = depDay(it.created_at);
+        if (!day || (from && day < from) || (to && day > to)) return false;
+      }
+      return true;
+    });
+  }
+
+  function paintDepositSummary(items) {
+    const box = $("#pp-dep-summary");
+    if (!box) return;
+    const list = items || [];
+    const viewed = list.map((it) => ({ it, view: depositView(it) }));
+    const credited = viewed.filter((row) => row.view.kind === "in");
+    const waiting = viewed.filter((row) => row.view.kind === "wait");
+    const failed = viewed.filter((row) => row.view.kind === "fail");
+    const sumOf = (rows) => rows.reduce((a, row) => a + (Number(row.it.amount) || 0), 0);
+    const cap = !ppClientId ? "Pilih toko" : (depItems.length >= 200 ? "200 tiket terakhir" : "Sesuai filter");
+    box.innerHTML = `
+      <div class="hist-stat hist-stat--money"><span>Total deposit</span><strong>${esc(fmtRp(sumOf(credited)))}</strong><small>${credited.length} tiket masuk</small></div>
+      <div class="hist-stat"><span>Menunggu</span><strong>${waiting.length}</strong><small>Rp ${esc(fmtAmount(sumOf(waiting)))}</small></div>
+      <div class="hist-stat"><span>Gagal</span><strong>${failed.length}</strong><small>Rp ${esc(fmtAmount(sumOf(failed)))}</small></div>
+      <div class="hist-stat"><span>Tiket</span><strong>${list.length}</strong><small>${esc(cap)}</small></div>`;
+  }
+
+  function renderDepositTable() {
+    const tbody = $("#pp-dep-hist-rows");
+    const items = filteredDeposits();
+    paintDepositSummary(items);
+    const countEl = $("#pp-dep-hist-count");
+    if (countEl) countEl.textContent = String(items.length);
     if (!tbody) return;
-    initPpHistDates();
+    if (!ppClientId) {
+      setHtml(tbody, `<tr><td colspan="6" class="ptb-empty">Pilih toko</td></tr>`);
+      return;
+    }
+    if (!depItems.length) {
+      setHtml(tbody, `<tr><td colspan="6" class="ptb-empty">Belum ada tiket deposit</td></tr>`);
+      return;
+    }
+    if (!items.length) {
+      setHtml(tbody, `<tr><td colspan="6" class="ptb-empty">Tidak ada tiket untuk filter ini</td></tr>`);
+      return;
+    }
+    const html = items.map((it) => {
+      const view = depositView(it);
+      return `<tr>
+        <td class="pp-hist-when">${esc(fmtWhen(it.created_at) || "—")}</td>
+        <td><span class="pp-trx-id"><span>${esc(it.refid || "—")}</span></span></td>
+        <td class="pp-num">${esc(it.amount != null ? fmtRp(it.amount) : "—")}</td>
+        <td class="pp-num">${esc(it.saldo_after != null ? fmtRp(it.saldo_after) : "—")}</td>
+        <td><span class="pp-pill pp-pill--${view.tone}">${esc(view.label)}</span></td>
+        <td>${esc(it.message || "—")}</td>
+      </tr>`;
+    }).join("");
+    if (setHtml(tbody, html)) lucideCreate();
+  }
+
+  async function loadAdminDeposits(quiet = false) {
+    const tbody = $("#pp-dep-hist-rows");
+    if (!tbody) return;
+    if (!ppClientId) {
+      depItems = [];
+      renderDepositTable();
+      return;
+    }
+    if (!quiet && tbody.dataset.snapLive !== "1") {
+      holdTable(tbody, `<tr><td colspan="6" class="ptb-empty">Memuat riwayat…</td></tr>`);
+    }
+    try {
+      const data = await api(`/api/admin/deposits?client_id=${encodeURIComponent(ppClientId)}&limit=200`);
+      depItems = Array.isArray(data.items) ? data.items : [];
+      noteDeposits(ppClientId, depItems);
+      renderDepositTable();
+    } catch (e) {
+      if (!quiet) holdTable(tbody, `<tr><td colspan="6" class="ptb-empty">${esc(e.message || "Gagal muat riwayat")}</td></tr>`);
+    }
+  }
+
+  function tfTone(it) {
+    const n = Number(it.status);
+    if (n === 20) return "ok";
+    if ([0, 1, 2, 200].includes(n)) return "process";
+    return "fail";
+  }
+
+  function filteredTfItems() {
+    const status = $("#pp-hist-status")?.value || "";
+    const user = ($("#pp-hist-user")?.value || "").trim().toLowerCase();
+    const rek = ($("#pp-hist-rek")?.value || "").replace(/\D/g, "");
+    const name = ($("#pp-hist-name")?.value || "").trim().toLowerCase();
+    const ref = ($("#pp-hist-ref")?.value || "").trim().toLowerCase();
+    return ppHistItems.filter((it) => {
+      if (status && tfTone(it) !== status) return false;
+      const who = tfParty(it);
+      if (!hasText(who.user, user)) return false;
+      if (rek && !String(who.account || "").replace(/\D/g, "").includes(rek)) return false;
+      if (!hasText(who.name, name)) return false;
+      if (ref) {
+        const kode = String(it.kode ?? it.trxid ?? "");
+        const blob = [kode, ppDisplayTrxId(kode, it.tgl_entri), it.ref_id, it.refid].join(" ").toLowerCase();
+        if (!blob.includes(ref)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderTfTable(message) {
+    const tbody = $("#pp-hist-tbody");
+    const items = filteredTfItems();
+    const stats = sumSuccess(items);
+    const count = $("#pp-hist-count");
+    const summary = $("#pp-hist-summary");
+    if (count) count.textContent = String(items.length);
+    const saldo = ppStatus?.api_ok && ppStatus.saldo != null ? fmtRp(ppStatus.saldo) : "Rp —";
+    if (summary) {
+      summary.innerHTML = `
+        <div class="hist-stat"><span>Data</span><strong>${items.length}</strong><small>${esc(message || "Sesuai filter")}</small></div>
+        <div class="hist-stat hist-stat--money"><span>Tertransfer</span><strong>${esc(fmtRp(stats.nominal))}</strong><small>${stats.count} sukses</small></div>
+        <div class="hist-stat hist-stat--money"><span>Total fee</span><strong>${esc(fmtRp(stats.fee))}</strong><small>Dari transfer sukses</small></div>
+        <div class="hist-stat hist-stat--money"><span>Saldo transfer</span><strong>${esc(saldo)}</strong><small>Total terpotong ${esc(fmtRp(stats.charged))}</small></div>`;
+    }
+    if (!tbody) return;
+    if (!ppClientId) {
+      setHtml(tbody, `<tr><td colspan="8" class="ptb-empty">Pilih toko</td></tr>`);
+      return;
+    }
+    if (!ppHistItems.length) {
+      setHtml(tbody, `<tr><td colspan="8" class="ptb-empty">${esc(message || "Tidak ada transaksi di rentang ini")}</td></tr>`);
+      return;
+    }
+    if (!items.length) {
+      setHtml(tbody, `<tr><td colspan="8" class="ptb-empty">Tidak ada data untuk filter ini</td></tr>`);
+      return;
+    }
+    const html = items.map((it) => {
+      const [label, tone] = ppStatusLabel(it.status);
+      const kode = String(it.kode ?? it.trxid ?? "—");
+      const harga = it.harga != null ? fmtRp(it.harga) : (it.qty != null ? fmtRp(it.qty) : "—");
+      const whenRaw = String(it.tgl_entri || it.timestamp || "").replace("T", " ").slice(0, 19);
+      const tgl = whenRaw.slice(0, 10) || "—";
+      const jam = whenRaw.slice(11, 19) || "";
+      const prodCode = String(it.kode_produk || it.product || "");
+      const prodLabel = ppProductLabel(prodCode);
+      return `<tr>
+        ${tfWhoCells(it)}
+        <td class="pp-hist-when">
+          <div class="pp-hist-date">${esc(tgl)}</div>
+          <div class="pp-hist-time">${esc(jam)}</div>
+        </td>
+        <td>
+          <button type="button" class="pp-trx-id" data-copy-val="${esc(ppDisplayTrxId(kode, it.tgl_entri))}" data-copy-name="TrxID" title="Salin TrxID">
+            <span>${esc(ppDisplayTrxId(kode, it.tgl_entri))}</span><i data-lucide="copy"></i>
+          </button>
+        </td>
+        <td>
+          <div class="pp-prod">
+            <strong>${esc(prodLabel)}</strong>
+            ${prodLabel !== prodCode && prodCode ? `<small>${esc(prodCode)}</small>` : ""}
+          </div>
+        </td>
+        <td class="pp-num">${esc(harga)}</td>
+        <td><span class="pp-pill pp-pill--${tone}">${esc(it.statusDesc || it.status_desc || label)}</span></td>
+        <td class="th-actions">
+          <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-pp-trx="${esc(kode)}" title="Lihat detail">
+            <i data-lucide="eye"></i>
+          </button>
+        </td>
+      </tr>`;
+    }).join("");
+    if (setHtml(tbody, html)) lucideCreate();
+  }
+
+  async function loadPpHistory(quiet = false) {
+    const tbody = $("#pp-hist-tbody");
+    if (!tbody) return;
+    ensureRange("atf");
+    if (!ppClientId) {
+      ppHistItems = [];
+      renderTfTable("Pilih toko");
+      return;
+    }
     const from = $("#pp-hist-from")?.value || "";
     const to = $("#pp-hist-to")?.value || "";
-    const limit = $("#pp-hist-limit")?.value || "50";
-    tbody.innerHTML = `<tr><td colspan="7" class="ptb-empty">Memuat riwayat…</td></tr>`;
+    const limit = $("#pp-hist-limit")?.value || "200";
+    if (!quiet && tbody.dataset.snapLive !== "1") {
+      holdTable(tbody, `<tr><td colspan="8" class="ptb-empty">Memuat riwayat…</td></tr>`);
+    }
     try {
-      const q = new URLSearchParams({ tgl_awal: from, tgl_akhir: to, limit: String(limit) });
+      const q = new URLSearchParams({
+        client_id: ppClientId,
+        tgl_awal: from,
+        tgl_akhir: to,
+        limit: String(limit),
+      });
       const data = await api(`/api/admin/permatapay/history?${q}`);
       if (!data.ok && data.error) throw new Error(data.error);
       const items = Array.isArray(data.items) ? data.items : [];
-      if (count) count.textContent = String(items.length);
-      if (!items.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="ptb-empty">Tidak ada transaksi di rentang ini</td></tr>`;
-        if (foot) foot.textContent = data.error ? esc(data.error) : "0 transaksi";
-        return;
-      }
-      tbody.innerHTML = items.map((it) => {
-        const [label, tone] = ppStatusLabel(it.status);
-        const kode = String(it.kode ?? it.trxid ?? "—");
-        const harga = it.harga != null ? fmtRp(it.harga) : (it.qty != null ? fmtRp(it.qty) : "—");
-        const whenRaw = String(it.tgl_entri || it.timestamp || "").replace("T", " ").slice(0, 19);
-        const tgl = whenRaw.slice(0, 10) || "—";
-        const jam = whenRaw.slice(11, 19) || "";
-        const prodCode = String(it.kode_produk || it.product || "");
-        const prodLabel = ppProductLabel(prodCode);
-        return `<tr>
-          <td class="pp-hist-when">
-            <div class="pp-hist-date">${esc(tgl)}</div>
-            <div class="pp-hist-time">${esc(jam)}</div>
-          </td>
-          <td>
-            <button type="button" class="pp-trx-id" data-copy-val="${esc(ppDisplayTrxId(kode, it.tgl_entri))}" data-copy-name="TrxID" title="Salin TrxID">
-              <span>${esc(ppDisplayTrxId(kode, it.tgl_entri))}</span><i data-lucide="copy"></i>
-            </button>
-          </td>
-          <td>
-            <div class="pp-prod">
-              <strong>${esc(prodLabel)}</strong>
-              ${prodLabel !== prodCode && prodCode ? `<small>${esc(prodCode)}</small>` : ""}
-            </div>
-          </td>
-          <td><span class="pp-dest" title="${esc(it.tujuan || "")}">${esc(maskDest(it.tujuan))}</span></td>
-          <td class="pp-num">${esc(harga)}</td>
-          <td><span class="pp-pill pp-pill--${tone}">${esc(it.statusDesc || it.status_desc || label)}</span></td>
-          <td class="th-actions">
-            <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-pp-trx="${esc(kode)}" title="Lihat detail">
-              <i data-lucide="eye"></i>
-            </button>
-          </td>
-        </tr>`;
-      }).join("");
-      if (foot) foot.textContent = `Menampilkan ${items.length} transaksi (${from} – ${to})`;
-      lucideCreate();
+      ppHistItems = items;
+      noteTransfers(ppClientId, items);
+      const cap = items.length >= Number(limit) ? `Maks ${limit} data` : "Sesuai filter";
+      renderTfTable(items.length ? cap : "Tidak ada transaksi di rentang ini");
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="7" class="ptb-empty">${esc(e.message || "Gagal muat riwayat")}</td></tr>`;
-      if (foot) foot.textContent = "Gagal";
-      if (count) count.textContent = "0";
+      if (quiet) return;
+      ppHistItems = [];
+      renderTfTable(e.message || "Gagal dimuat");
+      holdTable(tbody, `<tr><td colspan="8" class="ptb-empty">${esc(e.message || "Gagal muat riwayat")}</td></tr>`);
     }
   }
 
@@ -750,6 +1580,168 @@
     return out;
   }
 
+  let ppHistItems = [];
+
+  function tfParty(it) {
+    const user = String(it.wd_user || "").trim();
+    const name = String(it.wd_name || "").trim();
+    const bank = String(it.wd_bank || "").trim() || ppProductLabel(it.kode_produk || it.product || "");
+    const account = String(it.wd_account || it.tujuan || "").trim();
+    return { user, name, bank: bank === "—" ? "" : bank, account };
+  }
+
+  function tfWhoCells(it) {
+    const who = tfParty(it);
+    const lines = [
+      who.name ? `<div class="pp-tf-name">${esc(who.name)}</div>` : "",
+      who.bank ? `<div class="pp-tf-bank">${esc(who.bank)}</div>` : "",
+      who.account ? `<div class="pp-tf-rek">${esc(who.account)}</div>` : "",
+    ].filter(Boolean).join("") || `<div class="pp-tf-name">—</div>`;
+    return `<td><div class="pp-tf-user">${esc(who.user || "—")}</div></td><td class="pp-tf-dest">${lines}</td>`;
+  }
+
+  function xlsxCol(index) {
+    let n = index + 1;
+    let out = "";
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      out = String.fromCharCode(65 + rem) + out;
+      n = Math.floor((n - 1) / 26);
+    }
+    return out;
+  }
+
+  function xlsxCrc32(data) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < data.length; i++) {
+      crc ^= data[i];
+      for (let bit = 0; bit < 8; bit++) {
+        crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function xlsxXml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
+    }[ch]));
+  }
+
+  function xlsxBlob(sheetName, headers, rows) {
+    const enc = new TextEncoder();
+    const safeName = String(sheetName || "Riwayat").replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Riwayat";
+    const head = headers.map((label, i) => `<c r="${xlsxCol(i)}1" t="inlineStr"><is><t>${xlsxXml(label)}</t></is></c>`).join("");
+    const body = rows.map((row, ri) => {
+      const r = ri + 2;
+      const cells = row.map((value, ci) => {
+        const ref = `${xlsxCol(ci)}${r}`;
+        if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"><v>${value}</v></c>`;
+        return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xlsxXml(value)}</t></is></c>`;
+      }).join("");
+      return `<row r="${r}">${cells}</row>`;
+    }).join("");
+    const files = [
+      ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+      ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xlsxXml(safeName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+      ["xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${head}</row>${body}</sheetData></worksheet>`],
+    ];
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    const dosDate = (46 << 9) | (12 << 5) | 12;
+    const dosTime = (12 << 11);
+    for (const [name, text] of files) {
+      const nameBytes = enc.encode(name);
+      const data = enc.encode(text);
+      const crc = xlsxCrc32(data);
+      const local = new Uint8Array(30 + nameBytes.length);
+      const view = new DataView(local.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(4, 20, true);
+      view.setUint16(8, 0, true);
+      view.setUint16(10, dosTime, true);
+      view.setUint16(12, dosDate, true);
+      view.setUint32(14, crc, true);
+      view.setUint32(18, data.length, true);
+      view.setUint32(22, data.length, true);
+      view.setUint16(26, nameBytes.length, true);
+      local.set(nameBytes, 30);
+      parts.push(local, data);
+      const cen = new Uint8Array(46 + nameBytes.length);
+      const cenView = new DataView(cen.buffer);
+      cenView.setUint32(0, 0x02014b50, true);
+      cenView.setUint16(4, 20, true);
+      cenView.setUint16(6, 20, true);
+      cenView.setUint16(12, dosTime, true);
+      cenView.setUint16(14, dosDate, true);
+      cenView.setUint32(16, crc, true);
+      cenView.setUint32(20, data.length, true);
+      cenView.setUint32(24, data.length, true);
+      cenView.setUint16(28, nameBytes.length, true);
+      cenView.setUint32(42, offset, true);
+      cen.set(nameBytes, 46);
+      central.push(cen);
+      offset += local.length + data.length;
+    }
+    const centralStart = offset;
+    let centralSize = 0;
+    central.forEach((part) => { centralSize += part.length; });
+    const end = new Uint8Array(22);
+    const endView = new DataView(end.buffer);
+    endView.setUint32(0, 0x06054b50, true);
+    endView.setUint16(8, files.length, true);
+    endView.setUint16(10, files.length, true);
+    endView.setUint32(12, centralSize, true);
+    endView.setUint32(16, centralStart, true);
+    return new Blob([...parts, ...central, end], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+  }
+
+  function exportTfExcel() {
+    if (!filteredTfItems().length) {
+      toast("Tidak ada data untuk diexport", "err");
+      return;
+    }
+    const headers = ["Username", "Nama", "Bank", "No Rekening", "Waktu", "TrxID", "Produk", "Nominal", "Status"];
+    const rows = filteredTfItems().map((it) => {
+      const who = tfParty(it);
+      const whenRaw = String(it.tgl_entri || it.timestamp || "").replace("T", " ").slice(0, 19);
+      const kode = String(it.kode ?? it.trxid ?? "");
+      const prodCode = String(it.kode_produk || it.product || "");
+      const [label] = ppStatusLabel(it.status);
+      const rawAmount = it.harga != null ? it.harga : it.qty;
+      const amount = rawAmount != null && rawAmount !== "" && Number.isFinite(Number(rawAmount)) ? Number(rawAmount) : "";
+      return [
+        who.user,
+        who.name,
+        who.bank,
+        who.account,
+        whenRaw,
+        ppDisplayTrxId(kode, it.tgl_entri),
+        ppProductLabel(prodCode),
+        amount,
+        String(it.statusDesc || it.status_desc || label || ""),
+      ];
+    });
+    const shop = ($("#pp-store-history")?.selectedOptions?.[0]?.textContent || "toko")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "toko";
+    const blob = xlsxBlob("History TF", headers, rows);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `riwayat-tf-${shop}-${stamp}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`Excel ${filteredTfItems().length} baris`);
+  }
+
   function ppFmtWhen(raw) {
     const s = String(raw || "").replace("T", " ").slice(0, 19);
     if (!s) return "";
@@ -770,7 +1762,7 @@
       `<div class="pp-trx-modal-loading"><span class="pp-spinner"></span><strong>Memuat transaksi…</strong><small>${esc(ppDisplayTrxId(id))}</small></div>`
     );
     try {
-      const data = await api(`/api/admin/permatapay/trx/${encodeURIComponent(id)}`);
+      const data = await api(`/api/admin/permatapay/trx/${encodeURIComponent(id)}?client_id=${encodeURIComponent(ppClientId)}`);
       if (!data.ok && data.error) throw new Error(data.error);
       const it = data.item || {};
       const [label] = ppStatusLabel(it.status);
@@ -805,7 +1797,9 @@
         { label: "Ref ID", html: ppCopyChip(refId, "Ref ID") },
         { label: "Kode produk", html: prodLabel !== prodCode && prodCode ? `<span class="mono">${esc(prodCode)}</span>` : "" },
         { heading: "Penerima" },
-        { label: "Nama", html: sn.name ? esc(sn.name) : "" },
+        { label: "Username", html: it.wd_user ? esc(it.wd_user) : "" },
+        { label: "Nama", html: (it.wd_name || sn.name) ? esc(it.wd_name || sn.name) : "" },
+        { label: "Rekening", html: (it.wd_bank || it.wd_account || it.tujuan) ? `<span class="mono">${esc([it.wd_bank, it.wd_account || it.tujuan].filter(Boolean).join(" · "))}</span>` : "" },
         { heading: "Pembayaran" },
         { label: "Nominal transfer", html: nominal != null ? esc(fmtRp(nominal)) : "" },
         { label: "Biaya layanan", html: fee != null ? esc(fmtRp(fee)) : "" },
@@ -828,8 +1822,9 @@
         refId ? `Ref ID      : ${refId}` : "",
         when ? `Waktu       : ${when}` : "",
         `Layanan     : ${prodLabel}`,
-        sn.name ? `Penerima    : ${sn.name}` : "",
-        `Tujuan      : ${it.tujuan || "-"}`,
+        it.wd_user ? `Username    : ${it.wd_user}` : "",
+        (it.wd_name || sn.name) ? `Penerima    : ${it.wd_name || sn.name}` : "",
+        `Rekening    : ${[it.wd_bank, it.wd_account || it.tujuan].filter(Boolean).join(" · ") || "-"}`,
         nominal != null ? `Nominal     : ${fmtRp(nominal)}` : "",
         fee != null ? `Biaya       : ${fmtRp(fee)}` : "",
         total != null ? `Total       : ${fmtRp(total)}` : "",
@@ -908,6 +1903,29 @@
     return `${Math.floor(sec / 86400)}h lalu`;
   }
 
+  function panelSession(c) {
+    const s = String(c.panel_session || "");
+    const msg = c.panel_session_msg || "";
+    if (s === "ok") return { kind: "ok", label: "Masuk", badge: "badge-ok", icon: "shield-check", msg: msg || "Session panel aktif" };
+    if (s === "need_otp") return { kind: "need_otp", label: "Butuh OTP", badge: "badge-warn", icon: "key-round", msg: msg || "Isi OTP dari email agen" };
+    if (s === "need_pin") return { kind: "need_pin", label: "Butuh PIN", badge: "badge-warn", icon: "key-round", msg: msg || "Isi PIN panel" };
+    if (s === "logged_out") return { kind: "logged_out", label: "Logout", badge: "badge-danger", icon: "log-out", msg: msg || "Session putus, worker login ulang" };
+    if (s === "error") return { kind: "error", label: "Gagal login", badge: "badge-danger", icon: "circle-alert", msg };
+    return { kind: "unknown", label: "Belum lapor", badge: "badge-info", icon: "info", msg: "Menunggu laporan worker" };
+  }
+
+  function panelChallengeHtml(c, sess) {
+    if (sess.kind !== "need_otp" && sess.kind !== "need_pin") return "";
+    const kind = sess.kind === "need_otp" ? "otp" : "pin";
+    const ph = kind === "otp" ? "OTP 6 digit" : "PIN";
+    const max = kind === "otp" ? 6 : 8;
+    const pending = c.panel_challenge_pending ? `<div class="panel-session-msg">Kode sudah dikirim, menunggu worker.</div>` : "";
+    return `<form class="panel-challenge" data-challenge="${esc(c.id)}" data-kind="${kind}">
+      <input type="text" inputmode="numeric" maxlength="${max}" placeholder="${ph}" autocomplete="off" />
+      <button type="submit" class="ptb-btn ptb-btn-primary ptb-btn-sm">Kirim</button>
+    </form>${pending}`;
+  }
+
   function workerStatus(c) {
     if (!c.active) {
       return { kind: "disabled", label: "Nonaktif", badge: "badge-danger", icon: "circle-off" };
@@ -923,21 +1941,35 @@
 
   function renderKpis(st) {
     const items = [
-      { label: "Total WD", value: st.withdrawals || 0, icon: "layers", tone: "neutral", hint: "Semua transaksi" },
-      { label: "Pending", value: st.withdrawals_pending || 0, icon: "clock", tone: "warn", hint: "Menunggu proses" },
-      { label: "Approved", value: st.withdrawals_approved || 0, icon: "circle-check", tone: "ok", hint: "Sudah disetujui" },
-      { label: "Rejected", value: st.withdrawals_rejected || 0, icon: "circle-x", tone: "danger", hint: "Ditolak" },
+      { label: "Total WD", value: st.withdrawals || 0, icon: "layers", tone: "neutral", hint: "Pending dan yang diproses portal", summary: true },
+      { label: "Pending", value: st.withdrawals_pending || 0, icon: "clock", tone: "warn", hint: "Masuk dari panel, belum diproses", summary: true },
+      { label: "Rejected", value: st.withdrawals_rejected || 0, icon: "circle-x", tone: "danger", hint: "Ditolak lewat portal", summary: true },
       {
-        label: "Nominal approve",
-        value: st.withdrawals_approved_amount || 0,
-        icon: "banknote",
-        tone: "money",
-        hint: "Total disetujui",
-        money: true,
+        label: "Total Approve AWD",
+        value: st.withdrawals_auto_count || 0,
+        icon: "zap",
+        tone: "auto",
+        hint: `Nominal Rp ${Number(st.withdrawals_auto_amount || 0).toLocaleString("id-ID")}`,
+        wide: true,
+      },
+      {
+        label: "Total Approve manual",
+        value: st.withdrawals_manual_count || 0,
+        icon: "hand",
+        tone: "manual",
+        hint: `Nominal Rp ${Number(st.withdrawals_manual_amount || 0).toLocaleString("id-ID")}`,
+        wide: true,
       },
     ];
-    $("#kpi-row").innerHTML = items.map((it) => `
-      <article class="portal-stat portal-stat--${it.tone}">
+    const row = $("#kpi-row");
+    if (!row) return;
+    if (patchKpiRow(row, items)) return;
+    if (setHtml(row, kpiCardsHtml(items))) lucideCreate(row);
+  }
+
+  function kpiCardsHtml(cards) {
+    return cards.map((it) => `
+      <article class="portal-stat portal-stat--${it.tone}${it.wide ? " portal-stat--wide" : " portal-stat--summary"}">
         <div class="portal-stat-top">
           <div>
             <div class="portal-stat-label">${it.label}</div>
@@ -947,6 +1979,19 @@
         </div>
         <div class="portal-stat-hint">${it.hint}</div>
       </article>`).join("");
+  }
+
+  function patchKpiRow(row, cards) {
+    const articles = [...row.children].filter((el) => el.classList.contains("portal-stat"));
+    if (articles.length !== cards.length) return false;
+    cards.forEach((card, i) => {
+      const valueEl = articles[i].querySelector(".portal-stat-value");
+      const hintEl = articles[i].querySelector(".portal-stat-hint");
+      const text = Number(card.value).toLocaleString("id-ID");
+      if (valueEl && valueEl.textContent !== text) valueEl.textContent = text;
+      if (hintEl && hintEl.textContent !== card.hint) hintEl.textContent = card.hint;
+    });
+    return true;
   }
 
   function filteredClients() {
@@ -973,7 +2018,7 @@
     const rows = filteredClients();
     $("#clients-count").textContent = String(rows.length);
     $("#clients-foot").textContent = `Menampilkan ${rows.length} data`;
-    $("#clients-tbody").innerHTML = rows.map((c) => {
+    const html = rows.map((c) => {
       const w = workerStatus(c);
       return `
       <tr>
@@ -983,7 +2028,7 @@
         </td>
         <td>
           <div>${esc(c.panel_host || "—")}</div>
-          <div class="text-xs text-faint">${esc(c.panel_username || "")}</div>
+          <div class="text-xs text-faint">${esc([vendorLabel(c.panel_vendor), c.panel_username].filter(Boolean).join(" · "))}</div>
         </td>
         <td class="mono">${esc(c.portal_username || "—")}</td>
         <td>
@@ -1003,7 +2048,7 @@
         </td>
       </tr>`;
     }).join("") || `<tr><td colspan="6" class="text-faint">Belum ada toko</td></tr>`;
-    lucideCreate();
+    if (setHtml($("#clients-tbody"), html)) lucideCreate();
   }
 
   function renderWorkers() {
@@ -1033,10 +2078,12 @@
     }
 
     const rows = filteredWorkers();
+    const typingChallenge = document.activeElement && document.activeElement.closest(".panel-challenge");
     $("#workers-count").textContent = String(rows.length);
     $("#workers-foot").textContent = `Menampilkan ${rows.length} data · Online ${online} · Offline ${offline}`;
-    $("#workers-tbody").innerHTML = rows.map((c) => {
+    if (!typingChallenge) $("#workers-tbody").innerHTML = rows.map((c) => {
       const w = workerStatus(c);
+      const sess = panelSession(c);
       return `<tr>
         <td>
           <div class="font-semibold">${esc(c.name)}</div>
@@ -1044,7 +2091,7 @@
         </td>
         <td>
           <div>${esc(c.panel_host || "—")}</div>
-          <div class="text-xs text-faint">${esc(c.panel_username || "")}</div>
+          <div class="text-xs text-faint">${esc([vendorLabel(c.panel_vendor), c.panel_username].filter(Boolean).join(" · "))}</div>
         </td>
         <td class="mono">${esc(c.last_device || c.device_name || "—")}</td>
         <td>${esc(fmtAgo(c.last_seen_at))}</td>
@@ -1054,6 +2101,16 @@
             <span>${w.label}</span>
           </span>
         </td>
+        <td>
+          <div class="panel-session">
+            <span class="badge ${sess.badge} badge-with-icon">
+              <i data-lucide="${sess.icon}"></i>
+              <span>${esc(sess.label)}</span>
+            </span>
+            ${panelChallengeHtml(c, sess)}
+            <div class="panel-session-msg">${esc(sess.msg || "")}</div>
+          </div>
+        </td>
         <td class="td-actions">
           ${w.kind === "online"
             ? `<button class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-worker-stop="${esc(c.id)}" title="Stop worker"><i data-lucide="square"></i></button>`
@@ -1062,7 +2119,7 @@
           <button class="ptb-btn ptb-btn-ghost ptb-btn-sm" data-edit-client="${esc(c.id)}" title="Edit toko"><i data-lucide="pencil"></i></button>
         </td>
       </tr>`;
-    }).join("") || `<tr><td colspan="6" class="text-faint">Belum ada worker / toko</td></tr>`;
+    }).join("") || `<tr><td colspan="7" class="text-faint">Belum ada worker / toko</td></tr>`;
     lucideCreate();
   }
 
@@ -1094,9 +2151,23 @@
     return { kind, label: String(raw || "—"), badge: "badge-info", icon: "info" };
   }
 
+  function viaMeta(w) {
+    if (statusKind(w.status) !== "approved") return null;
+    const by = String(w.approved_by || "");
+    if (by === "auto") return { key: "auto", label: "Auto WD" };
+    if (by === "panel") return { key: "panel", label: "Panel" };
+    return { key: "manual", label: "Manual" };
+  }
+
+  function viaHtml(w) {
+    const via = viaMeta(w);
+    if (!via) return "";
+    return `<span class="wd-via wd-via--${via.key}">${via.label}</span>`;
+  }
+
   function parseAmount(v) {
-    const n = Number(String(v ?? "").replace(/[^\d.-]/g, ""));
-    return Number.isFinite(n) ? n : 0;
+    const digits = String(v ?? "").replace(/\D/g, "");
+    return digits ? Number(digits) : 0;
   }
 
   function fmtAmount(v) {
@@ -1113,17 +2184,113 @@
     });
   }
 
-  function filteredHistory() {
+  function rowDay(w) {
+    const raw = String(w.requested_at || w.first_seen_at || w.updated_at || "");
+    const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return "";
+    const z = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+  }
+
+  function hasText(hay, q) {
+    return !q || String(hay || "").toLowerCase().includes(q);
+  }
+
+  function wdWhenKey(w) {
+    return String(w.requested_at || w.first_seen_at || w.updated_at || "");
+  }
+
+  function isOpenQueue(w) {
+    const k = statusKind(w.status);
+    return k === "pending" || k === "processing";
+  }
+
+  function panelPos(w) {
+    const n = Number(w.panel_pos || 0);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function sortLikePanel(rows) {
+    return rows.slice().sort((a, b) => {
+      const ao = isOpenQueue(a);
+      const bo = isOpenQueue(b);
+      if (ao !== bo) return ao ? -1 : 1;
+      if (ao && bo) {
+        const pa = panelPos(a);
+        const pb = panelPos(b);
+        if (pa && pb && pa !== pb) return pa - pb;
+        if (pa && !pb) return -1;
+        if (!pa && pb) return 1;
+      }
+      const ka = wdWhenKey(a);
+      const kb = wdWhenKey(b);
+      if (ka && kb && ka !== kb) return ka < kb ? -1 : 1;
+      if (ka && !kb) return -1;
+      if (!ka && kb) return 1;
+      return String(a.txid || "").localeCompare(String(b.txid || ""), undefined, { numeric: true });
+    });
+  }
+
+  let histBankFilter = "";
+
+  function bankKey(w) {
+    const raw = String(w.bank_code || w.fund_method || "").trim();
+    if (!raw || raw === "-" || raw.toLowerCase() === "none") return "LAINNYA";
+    const first = raw.split(/[\/|,]/)[0].trim();
+    return (first || "LAINNYA").toUpperCase().replace(/\s+/g, " ");
+  }
+
+  function baseFilteredHistory() {
     const status = $("#hist-status")?.value || "";
-    const q = ($("#hist-q")?.value || "").trim().toLowerCase();
+    const user = ($("#hist-user")?.value || "").trim().toLowerCase();
+    const rek = ($("#hist-rek")?.value || "").replace(/\D/g, "");
+    const name = ($("#hist-name")?.value || "").trim().toLowerCase();
+    const ref = ($("#hist-ref")?.value || "").trim().toLowerCase();
+    const from = $("#hist-from")?.value || "";
+    const to = $("#hist-to")?.value || "";
     return histRows.filter((w) => {
       if (status && statusKind(w.status) !== status) return false;
-      if (!q) return true;
-      const hay = [
-        w.username, w.txid, w.bank_code, w.account_number, w.account_name, w.amount, w.status, w.fund_method,
-      ].join(" ").toLowerCase();
-      return hay.includes(q);
+      const day = rowDay(w);
+      if (from && (!day || day < from)) return false;
+      if (to && (!day || day > to)) return false;
+      if (!hasText(w.username, user)) return false;
+      if (rek && !String(w.account_number || "").replace(/\D/g, "").includes(rek)) return false;
+      if (!hasText(w.account_name, name)) return false;
+      if (ref && ![w.txid, w.fund_method].join(" ").toLowerCase().includes(ref)) return false;
+      return true;
     });
+  }
+
+  function filteredHistory() {
+    const base = baseFilteredHistory();
+    const rows = histBankFilter
+      ? base.filter((w) => bankKey(w) === histBankFilter)
+      : base;
+    return sortLikePanel(rows);
+  }
+
+  function paintHistBankChips() {
+    const box = $("#hist-bank-chips");
+    if (!box) return;
+    const base = baseFilteredHistory();
+    const counts = new Map();
+    for (const w of base) {
+      const key = bankKey(w);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    if (histBankFilter && !counts.has(histBankFilter)) histBankFilter = "";
+    const keys = [...counts.keys()].sort((a, b) => {
+      const d = (counts.get(b) || 0) - (counts.get(a) || 0);
+      return d || a.localeCompare(b);
+    });
+    box.innerHTML = [
+      `<button type="button" class="hist-chip hist-bank-chip ${histBankFilter ? "" : "is-on"}" data-bank="">Semua <small>${base.length}</small></button>`,
+      ...keys.map((k) =>
+        `<button type="button" class="hist-chip hist-bank-chip ${histBankFilter === k ? "is-on" : ""}" data-bank="${esc(k)}">${esc(k)} <small>${counts.get(k)}</small></button>`
+      ),
+    ].join("") || `<span class="text-faint text-xs">Belum ada bank di filter ini</span>`;
   }
 
   function histRowHtml(w) {
@@ -1140,9 +2307,15 @@
         <div class="portal-muted">${esc(w.account_name || "")}</div>
       </td>
       <td>
-        <span class="badge badge-with-icon ${meta.badge}">
-          <i data-lucide="${meta.icon}"></i><span>${esc(meta.label)}</span>
-        </span>
+        <div class="portal-status-cell">
+          <div class="portal-status">
+            <span class="badge badge-with-icon ${meta.badge}">
+              <i data-lucide="${meta.icon}"></i><span>${esc(meta.label)}</span>
+            </span>
+            ${viaHtml(w)}
+          </div>
+          ${visibleTfError(w) ? `<div class="portal-tf-error">${esc(visibleTfError(w))}</div>` : ""}
+        </div>
       </td>
       <td class="mono portal-td-trx">${esc(w.txid || "—")}</td>
     </tr>`;
@@ -1158,50 +2331,165 @@
     </td></tr>`;
   }
 
-  function renderHistoryTable() {
+  let wdFunds = { client: "", key: "", fee: null, saldo: null, configured: false, at: 0 };
+  let wdFundsGen = 0;
+
+  function wdFundsRange() {
+    ensureRange("awd");
+    const from = $("#hist-from")?.value || isoDate(new Date());
+    const to = $("#hist-to")?.value || from;
+    return { from, to, key: `${from}|${to}` };
+  }
+
+  function paintHistSummary() {
     const items = filteredHistory();
     const sum = items.reduce((a, w) => a + parseAmount(w.amount), 0);
     const countEl = $("#hist-count");
-    const footEl = $("#hist-foot");
-    const sumEl = $("#hist-sum");
+    const summary = $("#hist-summary");
     if (countEl) countEl.textContent = String(items.length);
-    if (footEl) {
-      footEl.textContent = !histRows.length
-        ? ($("#hist-client")?.value ? "Belum ada history withdrawal" : "Pilih toko")
-        : (items.length
-          ? `Menampilkan ${items.length} dari ${histRows.length} data`
-          : "Tidak ada data untuk filter ini");
-    }
-    if (sumEl) sumEl.textContent = `Total tampil: Rp ${fmtAmount(sum)}`;
-    const tbody = $("#hist-tbody");
-    if (!tbody) return;
-    if (!histRows.length) {
-      tbody.innerHTML = histEmpty(
-        $("#hist-client")?.value ? "Belum ada data" : "Pilih toko",
-        "History muncul setelah worker menyimpan transaksi."
-      );
-    } else {
-      tbody.innerHTML = items.map(histRowHtml).join("") || histEmpty("Tidak ada data", "Coba ubah filter atau kata kunci.");
-    }
-    lucideCreate();
+    if (!summary) return items;
+    const clientId = $("#hist-client")?.value || "";
+    const note = !clientId
+      ? "Pilih toko"
+      : (!histRows.length
+        ? "Belum ada history"
+        : (items.length ? `${items.length} dari ${histRows.length} data` : "Tidak ada di filter ini"));
+    const bucket = (kind) => {
+      const rows = items.filter((w) => statusKind(w.status) === kind);
+      return { n: rows.length, sum: rows.reduce((a, w) => a + parseAmount(w.amount), 0) };
+    };
+    const pending = bucket("pending");
+    const approved = bucket("approved");
+    const rejected = bucket("rejected");
+    const { key } = wdFundsRange();
+    const same = wdFunds.client === clientId && wdFunds.key === key;
+    const saldoText = !clientId
+      ? "Rp —"
+      : (same && wdFunds.saldo != null
+        ? fmtRp(wdFunds.saldo)
+        : (same && wdFunds.configured ? "Rp …" : (ppStatus?.client_id === clientId && ppStatus?.api_ok && ppStatus.saldo != null ? fmtRp(ppStatus.saldo) : "Rp …")));
+    summary.innerHTML = `
+      <div class="hist-stat hist-stat--money"><span>Saldo TF</span><strong>${esc(saldoText)}</strong><small>Siap transfer</small></div>
+      <div class="hist-stat"><span>Pending</span><strong>${pending.n}</strong><small>Rp ${esc(fmtAmount(pending.sum))}</small></div>
+      <div class="hist-stat"><span>Approved</span><strong>${approved.n}</strong><small>Rp ${esc(fmtAmount(approved.sum))}</small></div>
+      <div class="hist-stat"><span>Rejected</span><strong>${rejected.n}</strong><small>Rp ${esc(fmtAmount(rejected.sum))}</small></div>
+      <div class="hist-stat hist-stat--money"><span>Total nominal</span><strong>Rp ${esc(fmtAmount(sum))}</strong><small>${esc(note)}</small></div>`;
+    return items;
   }
 
-  async function loadHistory() {
+  async function ensureWdFunds(force = false) {
+    const clientId = $("#hist-client")?.value || "";
+    if (!clientId) {
+      wdFunds = { client: "", key: "", fee: null, saldo: null, configured: false, at: 0 };
+      paintHistSummary();
+      return;
+    }
+    const { from, to, key } = wdFundsRange();
+    if (!force && wdFunds.client === clientId && wdFunds.key === key && wdFunds.fee != null && Date.now() - wdFunds.at < 60000) {
+      paintHistSummary();
+      return;
+    }
+      if (
+      !force
+      && ppTodayClient === clientId
+      && ppLedgerKey === `${clientId}|${key}`
+      && ppTodayRaw
+      && Date.now() - ppTodayAt < 60000
+    ) {
+      const stats = sumSuccess(ppTodayRaw);
+      const saldo = ppStatus?.client_id === clientId && ppStatus?.api_ok ? ppStatus.saldo : wdFunds.saldo;
+      wdFunds = {
+        client: clientId,
+        key,
+        fee: stats.fee,
+        saldo: saldo != null ? saldo : null,
+        configured: true,
+        at: Date.now(),
+      };
+      paintHistSummary();
+      return;
+    }
+    const gen = ++wdFundsGen;
+    try {
+      const [status, hist] = await Promise.all([
+        api(`/api/admin/permatapay?client_id=${encodeURIComponent(clientId)}&refresh=0`),
+        api(`/api/admin/permatapay/history?${new URLSearchParams({
+          client_id: clientId,
+          tgl_awal: from,
+          tgl_akhir: to,
+          limit: "1000",
+        })}`),
+      ]);
+      if (gen !== wdFundsGen || ($("#hist-client")?.value || "") !== clientId) return;
+      const configured = !!status?.configured;
+      const stats = sumSuccess(Array.isArray(hist.items) ? hist.items : []);
+      wdFunds = {
+        client: clientId,
+        key,
+        fee: configured ? stats.fee : null,
+        saldo: status?.api_ok && status.saldo != null ? status.saldo : null,
+        configured,
+        at: Date.now(),
+      };
+      paintHistSummary();
+    } catch {
+      if (gen === wdFundsGen) paintHistSummary();
+    }
+  }
+
+  function renderHistoryTable() {
+    paintHistBankChips();
+    const items = paintHistSummary();
+    const tbody = $("#hist-tbody");
+    if (!tbody) return;
+    const html = !histRows.length
+      ? histEmpty(
+        $("#hist-client")?.value ? "Belum ada data" : "Pilih toko",
+        "History muncul setelah worker menyimpan transaksi."
+      )
+      : (items.map(histRowHtml).join("") || histEmpty("Tidak ada data", "Coba ubah filter atau kata kunci."));
+    if (setHtml(tbody, html)) lucideCreate();
+    ensureWdFunds(false).catch(() => {});
+  }
+
+  async function loadHistory(quiet = false) {
     const id = $("#hist-client")?.value;
+    if (!quiet) histBankFilter = "";
     if (!id) {
       histRows = [];
+      histStamp = "";
+      histStampClient = "";
       renderHistoryTable();
       return;
     }
     try {
-      const data = await api(`/api/admin/clients/${id}/withdrawals?limit=200`);
-      histRows = data.items || [];
-      renderHistoryTable();
+      const data = await api(`/api/admin/clients/${id}/withdrawals?limit=500`);
+      const items = data.items || [];
+      const stamp = withdrawalStamp(items);
+      const same = quiet && stamp === histStamp && histStampClient === id;
+      histRows = items;
+      histStamp = stamp;
+      histStampClient = id;
+      if (!same) renderHistoryTable();
+      ensureWdFunds(!quiet).catch(() => {});
+      noteWithdrawals(id, histRows);
+      noteTfErrors(id, histRows);
     } catch (e) {
+      if (quiet) return;
       histRows = [];
+      histStamp = "";
       renderHistoryTable();
       toast(e.message || "Gagal muat history", "err");
     }
+  }
+
+  function withdrawalStamp(items) {
+    let out = String(items.length);
+    for (let i = 0; i < items.length; i++) {
+      const w = items[i];
+      out += `|${w.txid || w.id || ""}:${w.status || ""}:${w.updated_at || ""}:${w.action_error || ""}:${w.amount || ""}`;
+    }
+    return out;
   }
 
   function exportHistoryCsv() {
@@ -1210,7 +2498,7 @@
       toast("Tidak ada data untuk diexport", "err");
       return;
     }
-    const headers = ["Waktu", "Member", "Nominal", "Bank", "No Rek", "Nama Rek", "Status", "Trx", "Metode"];
+    const headers = ["Waktu", "Member", "Nominal", "Bank", "No Rek", "Nama Rek", "Status", "Sumber", "Trx", "Metode"];
     const lines = [headers.join(",")];
     for (const w of items) {
       const meta = statusMeta(w.status);
@@ -1222,6 +2510,7 @@
         w.account_number || "",
         w.account_name || "",
         meta.label,
+        viaMeta(w)?.label || "",
         w.txid || "",
         w.fund_method || "",
       ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
@@ -1320,7 +2609,15 @@
     $("#modal-extra").innerHTML = "";
   }
 
-  function clientFormHtml({ id = "", name = "", botId = "", panelUrl = "", panelUser = "", panelPass = "", panelNotes = "", portalUser = "", portalPass = "", poll = "8", active = true, isEdit = false } = {}) {
+  function vendorLabel(v) {
+    const x = String(v || "").toLowerCase();
+    if (x === "idn" || x === "idnpaito" || x === "agwl" || x === "monaco") return "IDN";
+    if (x === "ggengine" || x === "gg") return "GG Engine";
+    if (x === "ug" || x === "ultimate" || x === "ultimategaming") return "UG";
+    return "";
+  }
+
+  function clientFormHtml({ id = "", name = "", botId = "", panelUrl = "", panelUser = "", panelPass = "", panelNotes = "", panelVendor = "", portalUser = "", portalPass = "", poll = "8", active = true, isEdit = false } = {}) {
     const opts = bots.map((b) =>
       `<option value="${esc(b.id)}" ${b.id === botId ? "selected" : ""}>${esc(b.name)}</option>`
     ).join("");
@@ -1367,10 +2664,15 @@
         </div>
         <div class="ptb-modal-col">
           <div class="ptb-col-head"><i data-lucide="globe"></i><span>Panel admin</span></div>
+          ${selectField("panel_vendor", "Jenis panel", `
+            <option value="" ${panelVendor ? "" : "selected"}>Otomatis dari URL</option>
+            <option value="idn" ${panelVendor === "idn" ? "selected" : ""}>IDN</option>
+            <option value="ggengine" ${panelVendor === "ggengine" ? "selected" : ""}>GG Engine</option>
+            <option value="ug" ${panelVendor === "ug" ? "selected" : ""}>UG</option>`)}
           ${field("panel_login_url", "URL login panel", panelUrl, "text", "", "https://…/?passkey=…")}
           ${field("panel_username", "Username panel", panelUser)}
           ${secretField("panel_password", "Password panel", panelPass)}
-          ${field("panel_notes", "PIN / catatan", panelNotes, "text", "", "PIN 1111")}
+          ${field("panel_notes", "PIN / catatan", panelNotes, "text", "", "PIN 888888")}
         </div>
       </div>
       ${credsBox}`;
@@ -1387,13 +2689,61 @@
     try {
       await refreshAll();
       setAuthed(true);
-      showSection("clients");
+      showSection(sectionFromLocation("clients"));
     } catch {
       token = "";
       localStorage.removeItem(TOKEN_KEY);
       setAuthed(false);
       await loadCaptcha();
     }
+    lucideCreate();
+    if (!window.__adminLiveWatch) {
+      window.__adminLiveTick = 0;
+      window.__adminLiveWatch = setInterval(pollAdmin, 8000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) pollAdmin();
+      });
+    }
+  }
+
+  function pollAdmin() {
+    if (document.hidden || !token || uiBusy()) return;
+    const tick = window.__adminLiveTick = (window.__adminLiveTick || 0) + 1;
+    const live = tick % 3 === 0;
+    const name = adminSection;
+    if (name === "clients" || name === "workers") {
+      refreshLists().catch(() => {});
+      return;
+    }
+    if (name === "history") {
+      if ($("#hist-client")?.value) loadHistory(true).catch(() => {});
+      return;
+    }
+    if (name === "saldo" || name === "kirim" || name === "deposit") {
+      loadPermataPay(live).catch(() => {});
+      return;
+    }
+    if (name === "riwayat-deposit") {
+      loadAdminDeposits(true).catch(() => {});
+      return;
+    }
+    if (name === "riwayat-tf" && live) {
+      loadPpHistory(true).catch(() => {});
+      loadPpWebhooks().catch(() => {});
+    }
+  }
+
+  async function refreshLists() {
+    const [st, c] = await Promise.all([
+      api("/api/admin/stats"),
+      api("/api/admin/clients"),
+    ]);
+    clients = c.items || [];
+    renderKpis(st);
+    renderClients();
+    renderWorkers();
+    renderHistSelect();
+    noteWorkers(clients);
     lucideCreate();
   }
 
@@ -1479,13 +2829,73 @@
     }
   });
 
+  $("#pp-dep-hist-refresh")?.addEventListener("click", () => loadAdminDeposits());
+  $("#pp-dep-hist-settle")?.addEventListener("click", async () => {
+    if (!ppClientId) {
+      toast("Pilih toko dulu", "err");
+      return;
+    }
+    const waiting = depItems.filter((it) => depositView(it).kind === "wait");
+    if (!waiting.length) {
+      toast("Tidak ada tiket menunggu TF");
+      return;
+    }
+    const ok = await askConfirm({
+      title: "Tandai Saldo masuk?",
+      message: `${waiting.length} tiket menunggu TF akan ditandai Saldo masuk.`,
+      note: "Pakai ini untuk tiket yang sudah ditransfer manual karena gangguan PermataPay.",
+      okLabel: "Ya, tandai masuk",
+      icon: "badge-check",
+      okIcon: "check",
+    });
+    if (!ok) return;
+    try {
+      const data = await api("/api/admin/deposits/settle-waiting", {
+        method: "POST",
+        body: JSON.stringify({ client_id: ppClientId }),
+      });
+      const n = Number(data.updated || 0);
+      toast(n ? `${n} tiket ditandai Saldo masuk` : "Tidak ada tiket yang diubah");
+      await loadAdminDeposits();
+    } catch (e) {
+      toast(e.message || "Gagal menandai deposit", "err");
+    }
+  });
   $("#pp-hist-refresh")?.addEventListener("click", () => {
     loadPpHistory();
     loadPpWebhooks();
   });
+  $("#pp-hist-export")?.addEventListener("click", () => exportTfExcel());
   $("#pp-hist-from")?.addEventListener("change", () => loadPpHistory());
   $("#pp-hist-to")?.addEventListener("change", () => loadPpHistory());
   $("#pp-hist-limit")?.addEventListener("change", () => loadPpHistory());
+  $("#dep-status")?.addEventListener("change", () => renderDepositTable());
+  $("#dep-ref")?.addEventListener("input", () => renderDepositTable());
+  $("#pp-hist-status")?.addEventListener("change", () => renderTfTable());
+  ["pp-hist-user", "pp-hist-rek", "pp-hist-name", "pp-hist-ref"].forEach((id) => {
+    $("#" + id)?.addEventListener("input", () => renderTfTable());
+  });
+  document.addEventListener("click", (e) => {
+    const chip = e.target.closest(".hist-chip[data-range]");
+    if (!chip) return;
+    const group = chip.closest("[data-range-group]")?.dataset.rangeGroup;
+    if (group === "awd" || group === "atf" || group === "asaldo" || group === "dep") setRange(group, chip.dataset.range, true);
+  });
+  document.addEventListener("change", (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement)) return;
+    const group = el.dataset.rangeFrom || el.dataset.rangeTo;
+    if (group === "dep" && rangeReady.dep === "custom") {
+      renderDepositTable();
+      return;
+    }
+    if (group !== "asaldo" || rangeReady.asaldo !== "custom") return;
+    asaldoSpan = [
+      document.querySelector('[data-range-from="asaldo"]')?.value || "",
+      document.querySelector('[data-range-to="asaldo"]')?.value || "",
+    ];
+    ensureTodayLedger(true);
+  });
   $("#pp-wh-refresh")?.addEventListener("click", () => loadPpWebhooks());
 
   $("#pp-trx-form")?.addEventListener("submit", (e) => {
@@ -1615,7 +3025,12 @@
     const product = ($("#pp-send-product")?.value || "").trim();
     const dest = ($("#pp-send-dest")?.value || "").replace(/\D/g, "");
     const amount = parseDepositAmount($("#pp-send-amount")?.value || 0);
-    const ref_id = ($("#pp-send-ref")?.value || "").trim();
+    let ref_id = ($("#pp-send-ref")?.value || "").trim();
+    if (!ref_id) {
+      ref_id = `AWD${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 40);
+      const refInput = $("#pp-send-ref");
+      if (refInput) refInput.value = ref_id;
+    }
     if (!product) { toast("Pilih bank/produk", "err"); return; }
     if (dest.length < 5) { toast("Nomor rekening tidak valid", "err"); return; }
     if (amount < 10000 || amount > 2000000) {
@@ -1650,7 +3065,7 @@
       );
       const data = await api("/api/admin/permatapay/transfer", {
         method: "POST",
-        body: JSON.stringify({ product, dest, amount, ref_id, wait: true }),
+        body: JSON.stringify({ client_id: ppClientId, product, dest, amount, ref_id, wait: true }),
       });
       openTrxModal(ppTransferReceipt({ data, product, dest, amount }));
       bindSendAgain(true);
@@ -1694,14 +3109,14 @@
       );
       const data = await api("/api/admin/permatapay/deposit", {
         method: "POST",
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ client_id: ppClientId, amount }),
       });
       const ticketMsg = data.message || "Ikuti instruksi transfer di pesan tiket.";
       openTrxModal(ppReceiptHtml({
         tone: "ok",
         icon: "ticket",
         title: "Tiket Deposit Dibuat",
-        subtitle: data.status_desc || "Tiket siap",
+        subtitle: "Menunggu transfer",
         amount,
         summary: ppDepositInstrSummary(ticketMsg, [
           { label: "Ref tiket", html: ppCopyChip(data.refid, "Ref tiket") },
@@ -1771,6 +3186,17 @@
     catch (e) { toast(e.message, "err"); }
   });
 
+  document.addEventListener("change", async (e) => {
+    if (!e.target.classList?.contains("pp-store-select")) return;
+    setPpClient(e.target.value);
+    await loadPermataPay(true);
+    if (!$("#section-riwayat-tf")?.classList.contains("hidden")) {
+      loadPpHistory();
+      loadPpWebhooks();
+    }
+    if (!$("#section-riwayat-deposit")?.classList.contains("hidden")) loadAdminDeposits();
+  });
+
   $("#btn-menu")?.addEventListener("click", () => document.documentElement.classList.toggle("sidebar-open"));
   $("#sidebar-overlay")?.addEventListener("click", () => document.documentElement.classList.remove("sidebar-open"));
   $("#sidebar-collapse-toggle")?.addEventListener("click", () => {
@@ -1780,12 +3206,46 @@
 
   $("#clients-search")?.addEventListener("input", (e) => { clientQuery = e.target.value; renderClients(); });
   $("#workers-search")?.addEventListener("input", (e) => { workerQuery = e.target.value; renderWorkers(); });
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest?.(".panel-challenge");
+    if (!form) return;
+    e.preventDefault();
+    const id = form.getAttribute("data-challenge");
+    const kind = form.getAttribute("data-kind") || "otp";
+    const code = (form.querySelector("input")?.value || "").replace(/\D/g, "");
+    if (!id || !code) return;
+    const btn = form.querySelector("button");
+    if (btn) btn.disabled = true;
+    try {
+      await api(`/api/admin/clients/${encodeURIComponent(id)}/panel-challenge`, {
+        method: "POST",
+        body: JSON.stringify({ kind, code }),
+      });
+      toast(kind === "otp" ? "OTP dikirim ke worker" : "PIN dikirim ke worker");
+      form.reset();
+      await refreshLists();
+    } catch (ex) {
+      toast(ex.message || "Gagal kirim kode", "err");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
   $("#workers-filter")?.addEventListener("change", (e) => { workerFilter = e.target.value; renderWorkers(); });
   $("#hist-refresh")?.addEventListener("click", () => loadHistory());
   $("#hist-client")?.addEventListener("change", () => loadHistory());
   $("#hist-status")?.addEventListener("change", () => renderHistoryTable());
-  $("#hist-q")?.addEventListener("input", () => renderHistoryTable());
+  $("#hist-from")?.addEventListener("change", () => renderHistoryTable());
+  $("#hist-to")?.addEventListener("change", () => renderHistoryTable());
+  ["hist-user", "hist-rek", "hist-name", "hist-ref"].forEach((id) => {
+    $("#" + id)?.addEventListener("input", () => renderHistoryTable());
+  });
   $("#hist-export")?.addEventListener("click", () => exportHistoryCsv());
+  document.addEventListener("click", (e) => {
+    const bankChip = e.target.closest("#hist-bank-chips [data-bank]");
+    if (!bankChip) return;
+    histBankFilter = bankChip.getAttribute("data-bank") || "";
+    renderHistoryTable();
+  });
 
   $("#btn-add-client")?.addEventListener("click", () => {
     openModal("Toko baru", clientFormHtml(), "new-client", null, {
@@ -1836,6 +3296,7 @@
         panelUser: full.panel_username || "",
         panelPass: full.panel_password || "",
         panelNotes: full.panel_notes || "",
+        panelVendor: full.panel_vendor || "",
         portalUser: full.portal_username || "",
         portalPass: full.portal_password_plain || "",
         poll: String(full.poll_interval_sec || 8),
