@@ -145,45 +145,46 @@
   letter-spacing: 0.01em;
 }
 
+/* Light mode (default): teks gelap / badge solid biar kontras di putih */
 .pp-dep-hl--amt {
-  color: #ecfdf5;
+  color: #fff;
   background: #0f766e;
   padding: 1px 7px;
   border-radius: 6px;
   font-size: 1.1em;
   font-weight: 800;
   letter-spacing: 0.01em;
-  box-shadow: 0 0 0 1px color-mix(in srgb, #5eead4 40%, transparent);
+  box-shadow: 0 0 0 1px #0d9488;
 }
 
 .pp-dep-hl--bank {
-  color: #93c5fd;
+  color: #1e3a8a;
   text-transform: uppercase;
 }
 
 .pp-dep-hl--rek {
-  color: #e0f2fe;
-  background: color-mix(in srgb, #38bdf8 22%, transparent);
+  color: #0f172a;
+  background: #dbeafe;
   padding: 1px 6px;
   border-radius: 5px;
   font-variant-numeric: tabular-nums;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 1.05em;
-  box-shadow: 0 0 0 1px color-mix(in srgb, #7dd3fc 35%, transparent);
+  box-shadow: 0 0 0 1px #93c5fd;
 }
 
 .pp-dep-hl--name {
-  color: #fdba74;
+  color: #9a3412;
 }
 
 .pp-dep-hl--warn {
-  color: #fff7ed;
+  color: #fff;
   background: #c2410c;
   padding: 1px 7px;
   border-radius: 6px;
   font-weight: 800;
   letter-spacing: 0.03em;
-  box-shadow: 0 0 0 1px color-mix(in srgb, #fdba74 45%, transparent);
+  box-shadow: 0 0 0 1px #ea580c;
 }
 
 .pp-dep-hl-hint {
@@ -192,6 +193,37 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: #b45309;
+}
+
+/* Dark mode */
+.dark .pp-dep-hl--amt {
+  color: #ecfdf5;
+  background: #0f766e;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #5eead4 40%, transparent);
+}
+
+.dark .pp-dep-hl--bank {
+  color: #93c5fd;
+}
+
+.dark .pp-dep-hl--rek {
+  color: #e0f2fe;
+  background: color-mix(in srgb, #38bdf8 28%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #7dd3fc 40%, transparent);
+}
+
+.dark .pp-dep-hl--name {
+  color: #fdba74;
+}
+
+.dark .pp-dep-hl--warn {
+  color: #fff7ed;
+  background: #c2410c;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #fdba74 45%, transparent);
+}
+
+.dark .pp-dep-hl-hint {
   color: #fdba74;
 }
 
