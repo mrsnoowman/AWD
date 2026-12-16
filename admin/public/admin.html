@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
   <meta name="theme-color" content="#0a0e15" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#f6f7fa" media="(prefers-color-scheme: light)" />
-  <meta name="application-name" content="JAMURAWD" />
-  <title>JAMURAWD — Admin</title>
-  <link rel="icon" href="/assets/img/jamurawd.png" type="image/png" />
+  <meta name="application-name" content="AutoWD" />
+  <title>AutoWD — Admin</title>
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml" />
   <script>
     (function() {
       var t = localStorage.getItem('awd_theme') || 'dark';
@@ -19,14 +19,17 @@
       }
     })();
   </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Raleway', 'system-ui'], mono: ['JetBrains Mono', 'monospace'] } } } };</script>
+  <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/app.css?v=4">
-  <link rel="stylesheet" href="/assets/css/admin-extra.css?v=6">
-  <link rel="stylesheet" href="/assets/css/awd-extra.css?v=79">
-  <link rel="stylesheet" href="/assets/css/pp-history.css?v=7">
-  <link rel="stylesheet" href="/assets/css/pp-receipt.css?v=9">
+  <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/app.css?v=2">
+  <link rel="stylesheet" href="/assets/css/admin-extra.css?v=5">
+  <link rel="stylesheet" href="/assets/css/awd-extra.css?v=30">
+  <link rel="stylesheet" href="/assets/css/pp-history.css?v=3">
+  <link rel="stylesheet" href="/assets/css/pp-receipt.css?v=10">
 </head>
 <body class="ptb-admin awd-admin">
 
@@ -45,8 +48,8 @@
         <div class="awd-login-hero-orb" aria-hidden="true"></div>
         <div class="awd-login-hero-orb awd-login-hero-orb--2" aria-hidden="true"></div>
         <div class="awd-login-hero-brand">
-          <div class="login-mark jamur-logo"><img src="/assets/img/jamurawd.png" alt="JAMURAWD" /></div>
-          <div class="awd-login-hero-name">JAMURAWD</div>
+          <div class="login-mark"><i data-lucide="wallet"></i></div>
+          <div class="awd-login-hero-name">AutoWD</div>
         </div>
         <h1 class="awd-login-hero-title">Kontrol withdraw otomatis, satu panel.</h1>
         <p class="awd-login-hero-sub">Kelola toko, worker, dan transfer H2H dari dashboard yang ringkas.</p>
@@ -61,7 +64,7 @@
         <div class="login-brand">
           <div class="login-brand-text">
             <div class="login-brand-name">Masuk Admin</div>
-            <div class="login-brand-sub">Gunakan kredensial panel JAMURAWD</div>
+            <div class="login-brand-sub">Gunakan kredensial panel AutoWD</div>
           </div>
         </div>
         <form id="login-form" class="login-form" autocomplete="on" novalidate>
@@ -121,14 +124,14 @@
   <div class="app-layout">
     <aside id="sidebar">
       <div class="sb-brand">
-        <div class="brand-mark awd-mark jamur-logo"><img src="/assets/img/jamurawd.png" alt="" /></div>
+        <div class="brand-mark awd-mark"><i data-lucide="wallet"></i></div>
         <div class="sb-brand-text">
-          <div class="sb-brand-name">JAMURAWD</div>
+          <div class="sb-brand-name">AutoWD</div>
           <div class="sb-brand-sub">Withdraw Admin</div>
         </div>
       </div>
       <nav class="sb-nav">
-        <div class="sb-section-label">JAMURAWD</div>
+        <div class="sb-section-label">AutoWD</div>
         <button type="button" class="sb-item is-on" data-section="clients">
           <i data-lucide="store"></i><span class="sb-label">Toko</span>
         </button>
@@ -142,23 +145,18 @@
           <i data-lucide="book-open"></i><span class="sb-label">Cara pakai</span>
         </button>
 
-        <div class="sb-section-label sb-section-label--gap">Dana</div>
-        <button type="button" class="sb-item" data-section="saldo">
+        <div class="sb-section-label sb-section-label--gap">Transfer H2H</div>
+        <button type="button" class="sb-item" data-section="permatapay">
           <i data-lucide="wallet"></i><span class="sb-label">Saldo</span>
         </button>
-        <!-- manual-tf:start -->
-        <button type="button" class="sb-item" data-section="kirim">
+        <button type="button" class="sb-item" data-section="pp-send">
           <i data-lucide="send"></i><span class="sb-label">Kirim TF</span>
         </button>
-        <!-- manual-tf:end -->
-        <button type="button" class="sb-item" data-section="riwayat-tf">
-          <i data-lucide="receipt"></i><span class="sb-label">History TF</span>
+        <button type="button" class="sb-item" data-section="pp-history">
+          <i data-lucide="receipt"></i><span class="sb-label">Riwayat TF</span>
         </button>
-        <button type="button" class="sb-item" data-section="deposit">
+        <button type="button" class="sb-item" data-section="pp-deposit">
           <i data-lucide="circle-plus"></i><span class="sb-label">Deposit</span>
-        </button>
-        <button type="button" class="sb-item" data-section="riwayat-deposit">
-          <i data-lucide="tickets"></i><span class="sb-label">History Deposit</span>
         </button>
       </nav>
       <div class="sb-foot">
@@ -219,7 +217,7 @@
                 <span class="user-avatar user-avatar-lg">A</span>
                 <div class="min-w-0">
                   <div class="user-name truncate">admin</div>
-                  <div class="user-email truncate">JAMURAWD admin</div>
+                  <div class="user-email truncate">AutoWD admin</div>
                 </div>
               </div>
               <button type="button" class="dropdown-item" id="btn-logout">
@@ -269,26 +267,18 @@
           </div>
         </section>
 
-        <section id="section-saldo" class="section ptb-page portal-page hidden">
+        <section id="section-permatapay" class="section ptb-page portal-page hidden">
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">Saldo Transfer</h1>
-              <p class="portal-sec-sub">Saldo transfer milik toko yang dipilih</p>
+              <p class="portal-sec-sub">Saldo H2H untuk Auto WD</p>
             </div>
-            <div class="pp-head-tools">
-              <div class="pp-store-bar">
-                <label for="pp-store-saldo">Toko</label>
-                <select id="pp-store-saldo" class="input-style awd-select pp-store-select"></select>
-              </div>
-              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-refresh" title="Refresh saldo">
-                <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
-              </button>
-            </div>
+            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-refresh" title="Refresh saldo">
+              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+            </button>
           </div>
-          <div id="pp-hero" class="pp-hero" aria-live="polite">
-            <div class="pp-hero-loading"><span>Memuat saldo…</span></div>
-          </div>
-          <div id="pp-metrics" class="pp-metrics" hidden aria-live="polite"></div>
+          <div id="pp-hero" class="pp-hero" aria-live="polite"></div>
+          <div id="pp-metrics" class="pp-metrics" aria-live="polite"></div>
           <div id="pp-actions" class="pp-actions-panel hidden" aria-live="polite"></div>
           <div class="pp-webhook-bar">
             <div class="pp-webhook-label">
@@ -302,21 +292,15 @@
           </div>
         </section>
 
-        <section id="section-riwayat-tf" class="section ptb-page portal-page hidden">
+        <section id="section-pp-history" class="section ptb-page portal-page hidden">
           <div class="portal-sec-head">
             <div>
-              <h1 class="portal-sec-title">History TF</h1>
-              <p class="portal-sec-sub">Default hari ini. Saring username, rekening, nama, dan trx.</p>
+              <h1 class="portal-sec-title">Riwayat TF</h1>
+              <p class="portal-sec-sub">Riwayat transfer H2H &amp; cek status TrxID</p>
             </div>
-            <div class="pp-head-tools">
-              <div class="pp-store-bar">
-                <label for="pp-store-history">Toko</label>
-                <select id="pp-store-history" class="input-style awd-select pp-store-select"></select>
-              </div>
-              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-hist-refresh" title="Muat ulang">
-                <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
-              </button>
-            </div>
+            <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-hist-refresh" title="Muat ulang">
+              <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
+            </button>
           </div>
 
           <div class="pp-tool-card">
@@ -336,83 +320,31 @@
             <div id="pp-trx-result" class="pp-trx-result hidden" aria-live="polite"></div>
           </div>
 
-          <div class="hist-deck">
-            <div class="hist-summary" id="pp-hist-summary" aria-busy="true">
-              <div class="hist-stat is-skel"><span>Data</span><strong>—</strong><small>Memuat…</small></div>
-              <div class="hist-stat hist-stat--money is-skel"><span>Tertransfer</span><strong>Rp —</strong><small>Memuat…</small></div>
-              <div class="hist-stat hist-stat--money is-skel"><span>Total fee</span><strong>Rp —</strong><small>Memuat…</small></div>
-              <div class="hist-stat hist-stat--money is-skel"><span>Saldo transfer</span><strong>Rp —</strong><small>Memuat…</small></div>
-            </div>
-            <div class="hist-controls hist-filter-card">
-              <section class="hist-filter-section">
-                <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
-                <div class="hist-filter-body hist-filter-body--stack">
-                  <div class="hist-range" data-range-group="atf">
-                    <button type="button" class="hist-chip is-on" data-range="today">Hari ini</button>
-                    <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
-                    <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
-                    <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
-                    <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
-                    <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
-                    <button type="button" class="hist-chip" data-range="custom">Rentang</button>
-                  </div>
-                  <div class="hist-custom hidden" data-range-custom="atf">
-                    <input id="pp-hist-from" data-range-from="atf" class="input-style" type="date" title="Dari tanggal" />
-                    <span class="hist-custom-sep">sampai</span>
-                    <input id="pp-hist-to" data-range-to="atf" class="input-style" type="date" title="Sampai tanggal" />
-                  </div>
-                </div>
-              </section>
-              <section class="hist-filter-section hist-filter-section--last">
-                <header class="hist-filter-head"><i data-lucide="sliders-horizontal"></i><span>Status &amp; pencarian</span></header>
-                <div class="hist-fields hist-fields--tf">
-                  <label class="hist-field hist-field--select">
-                    <i data-lucide="rows-3"></i>
-                    <select id="pp-hist-limit" class="hist-select" title="Jumlah data">
-                      <option value="50">50 data</option>
-                      <option value="100">100 data</option>
-                      <option value="200" selected>200 data</option>
-                      <option value="500">500 data</option>
-                    </select>
-                  </label>
-                  <label class="hist-field hist-field--select">
-                    <i data-lucide="list-filter"></i>
-                    <select id="pp-hist-status" class="hist-select">
-                      <option value="">Semua status</option>
-                      <option value="ok">Sukses</option>
-                      <option value="process">Diproses</option>
-                      <option value="fail">Gagal</option>
-                    </select>
-                  </label>
-                  <label class="hist-field"><i data-lucide="search"></i><input id="pp-hist-user" type="search" placeholder="Username" autocomplete="off" /></label>
-                  <label class="hist-field"><i data-lucide="credit-card"></i><input id="pp-hist-rek" type="search" placeholder="No. rekening" autocomplete="off" /></label>
-                  <label class="hist-field"><i data-lucide="user"></i><input id="pp-hist-name" type="search" placeholder="Nama rekening" autocomplete="off" /></label>
-                  <label class="hist-field"><i data-lucide="hash"></i><input id="pp-hist-ref" type="search" placeholder="Trx / Ref" autocomplete="off" /></label>
-                </div>
-              </section>
-            </div>
-          </div>
           <div class="ptb-panel ptb-datatable">
             <div class="ptb-dt-toolbar">
               <div class="ptb-dt-left">
                 <div class="ptb-panel-title"><i data-lucide="receipt"></i><span>Daftar transaksi</span></div>
                 <span id="pp-hist-count" class="ptb-count">0</span>
               </div>
-              <div class="ptb-dt-right">
-                <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm portal-btn-responsive" id="pp-hist-export" title="Export Excel">
-                  <i data-lucide="file-down"></i><span class="btn-label">Excel</span>
-                </button>
+              <div class="ptb-dt-right pp-hist-filters">
+                <input id="pp-hist-from" class="input-style awd-select portal-select" type="date" title="Dari tanggal" />
+                <input id="pp-hist-to" class="input-style awd-select portal-select" type="date" title="Sampai tanggal" />
+                <select id="pp-hist-limit" class="input-style awd-select portal-select">
+                  <option value="25">25</option>
+                  <option value="50" selected>50</option>
+                  <option value="100">100</option>
+                  <option value="200">200</option>
+                </select>
               </div>
             </div>
             <div class="ptb-table-wrap">
               <table class="ptb-table" id="pp-hist-table">
                 <thead>
                   <tr>
-                    <th>Username</th>
-                    <th>Tujuan</th>
                     <th>Waktu</th>
                     <th>TrxID</th>
                     <th>Produk</th>
+                    <th>Tujuan</th>
                     <th class="pp-num">Nominal</th>
                     <th>Status</th>
                     <th class="th-actions">Aksi</th>
@@ -421,6 +353,7 @@
                 <tbody id="pp-hist-tbody"></tbody>
               </table>
             </div>
+            <div class="ptb-dt-foot"><span id="pp-hist-foot" class="ptb-dt-meta">Belum dimuat</span></div>
           </div>
 
           <div class="ptb-panel ptb-datatable" style="margin-top:12px">
@@ -453,16 +386,11 @@
           </div>
         </section>
 
-        <!-- manual-tf:start -->
-        <section id="section-kirim" class="section ptb-page portal-page hidden">
+        <section id="section-pp-send" class="section ptb-page portal-page hidden">
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">Kirim TF</h1>
-              <p class="portal-sec-sub">Transfer dari saldo toko yang dipilih</p>
-            </div>
-            <div class="pp-store-bar">
-              <label for="pp-store-send">Toko</label>
-              <select id="pp-store-send" class="input-style awd-select pp-store-select"></select>
+              <p class="portal-sec-sub">Transfer manual ke rekening tujuan</p>
             </div>
           </div>
 
@@ -521,7 +449,7 @@
                 <ul>
                   <li>Dipakai untuk TF manual di luar antrean Auto WD</li>
                   <li>Hasil dipoll sampai status final bila memungkinkan</li>
-                  <li>Cek ulang di menu History TF dengan TrxID</li>
+                  <li>Cek ulang di menu Riwayat TF dengan TrxID</li>
                 </ul>
               </div>
             </aside>
@@ -529,19 +457,12 @@
 
           <div id="pp-send-result" class="pp-dep-result hidden" aria-live="polite"></div>
         </section>
-        <!-- manual-tf:end -->
 
-        <section id="section-deposit" class="section ptb-page portal-page hidden">
+        <section id="section-pp-deposit" class="section ptb-page portal-page hidden">
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">Deposit</h1>
-              <p class="portal-sec-sub">Top-up saldo toko yang dipilih</p>
-            </div>
-            <div class="pp-head-tools">
-              <div class="pp-store-bar">
-                <label for="pp-store-deposit">Toko</label>
-                <select id="pp-store-deposit" class="input-style awd-select pp-store-select"></select>
-              </div>
+              <p class="portal-sec-sub">Top-up saldo transfer H2H</p>
             </div>
           </div>
 
@@ -559,11 +480,11 @@
                   </div>
                 </label>
                 <div class="pp-dep-presets" role="group" aria-label="Nominal cepat">
-                  <button type="button" class="pp-dep-chip" data-amt="500000">500 ribu</button>
-                  <button type="button" class="pp-dep-chip" data-amt="5000000">5 juta</button>
-                  <button type="button" class="pp-dep-chip" data-amt="10000000">10 juta</button>
-                  <button type="button" class="pp-dep-chip" data-amt="25000000">25 juta</button>
-                  <button type="button" class="pp-dep-chip" data-amt="50000000">50 juta</button>
+                  <button type="button" class="pp-dep-chip" data-amt="100000">Rp 100.000</button>
+                  <button type="button" class="pp-dep-chip" data-amt="250000">Rp 250.000</button>
+                  <button type="button" class="pp-dep-chip" data-amt="500000">Rp 500.000</button>
+                  <button type="button" class="pp-dep-chip" data-amt="1000000">Rp 1.000.000</button>
+                  <button type="button" class="pp-dep-chip" data-amt="2000000">Rp 2.000.000</button>
                 </div>
                 <button type="submit" class="ptb-btn ptb-btn-primary pp-dep-submit" id="pp-deposit-submit">
                   <i data-lucide="ticket"></i><span>Buat tiket deposit</span>
@@ -581,108 +502,20 @@
                 <div id="pp-dep-saldo" class="pp-dep-saldo">Rp —</div>
                 <div id="pp-dep-saldo-meta" class="pp-dep-saldo-meta">Belum dicek</div>
               </div>
-              <div class="pp-dep-steps">
-                <div class="pp-dep-steps-label">Cara kerja</div>
-                <ol>
-                  <li><strong>Pilih nominal</strong><span>Min. Rp 10.000</span></li>
-                  <li><strong>Buat tiket</strong><span>Dapat instruksi TF</span></li>
-                  <li><strong>Transfer tepat</strong><span>Nominal harus sama</span></li>
-                  <li><strong>Saldo masuk</strong><span>Setelah terverifikasi</span></li>
-                </ol>
-              </div>
             </aside>
           </div>
 
-          <div id="pp-deposit-result" class="pp-dep-result hidden" aria-live="polite"></div>
-        </section>
+          <div class="pp-dep-steps">
+            <div class="pp-dep-steps-label">Cara kerja</div>
+            <ol>
+              <li><strong>Pilih nominal</strong><span>Min. Rp 10.000</span></li>
+              <li><strong>Buat tiket</strong><span>Dapat instruksi TF</span></li>
+              <li><strong>Transfer tepat</strong><span>Nominal harus sama</span></li>
+              <li><strong>Saldo masuk</strong><span>Setelah terverifikasi</span></li>
+            </ol>
+          </div>
 
-        <section id="section-riwayat-deposit" class="section ptb-page portal-page hidden">
-          <div class="portal-sec-head">
-            <div>
-              <h1 class="portal-sec-title">History Deposit</h1>
-              <p class="portal-sec-sub">Tiket top-up toko yang dipilih. Total mengikuti filter.</p>
-            </div>
-            <div class="pp-head-tools">
-              <div class="pp-store-bar">
-                <label for="pp-store-deposits">Toko</label>
-                <select id="pp-store-deposits" class="input-style awd-select pp-store-select"></select>
-              </div>
-              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-settle" title="Tandai tiket menunggu sebagai Saldo masuk">
-                <i data-lucide="badge-check"></i><span class="btn-label">Saldo masuk</span>
-              </button>
-              <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-refresh" title="Muat ulang">
-                <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
-              </button>
-            </div>
-          </div>
-          <div class="hist-deck">
-            <div class="hist-summary" id="pp-dep-summary" aria-busy="true">
-              <div class="hist-stat hist-stat--money is-skel"><span>Total deposit</span><strong>Rp —</strong><small>Memuat…</small></div>
-              <div class="hist-stat is-skel"><span>Menunggu</span><strong>—</strong><small>Memuat…</small></div>
-              <div class="hist-stat is-skel"><span>Gagal</span><strong>—</strong><small>Memuat…</small></div>
-              <div class="hist-stat is-skel"><span>Tiket</span><strong>—</strong><small>Memuat…</small></div>
-            </div>
-            <div class="hist-controls hist-filter-card">
-              <section class="hist-filter-section">
-                <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
-                <div class="hist-filter-body hist-filter-body--stack">
-                  <div class="hist-range" data-range-group="dep">
-                    <button type="button" class="hist-chip is-on" data-range="all">Semua</button>
-                    <button type="button" class="hist-chip" data-range="today">Hari ini</button>
-                    <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
-                    <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
-                    <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
-                    <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
-                    <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
-                    <button type="button" class="hist-chip" data-range="custom">Rentang</button>
-                  </div>
-                  <div class="hist-custom hidden" data-range-custom="dep">
-                    <input data-range-from="dep" class="input-style" type="date" title="Dari tanggal" />
-                    <span class="hist-custom-sep">sampai</span>
-                    <input data-range-to="dep" class="input-style" type="date" title="Sampai tanggal" />
-                  </div>
-                </div>
-              </section>
-              <section class="hist-filter-section hist-filter-section--last">
-                <header class="hist-filter-head"><i data-lucide="sliders-horizontal"></i><span>Status &amp; pencarian</span></header>
-                <div class="hist-fields">
-                  <label class="hist-field hist-field--select">
-                    <i data-lucide="list-filter"></i>
-                    <select id="dep-status" class="hist-select">
-                      <option value="">Semua status</option>
-                      <option value="in">Saldo masuk</option>
-                      <option value="wait">Menunggu</option>
-                      <option value="fail">Gagal</option>
-                    </select>
-                  </label>
-                  <label class="hist-field"><i data-lucide="hash"></i><input id="dep-ref" type="search" placeholder="Ref tiket" autocomplete="off" /></label>
-                </div>
-              </section>
-            </div>
-          </div>
-          <div class="ptb-panel ptb-datatable">
-            <div class="ptb-dt-toolbar">
-              <div class="ptb-dt-left">
-                <div class="ptb-panel-title"><i data-lucide="tickets"></i><span>Daftar tiket</span></div>
-                <span id="pp-dep-hist-count" class="ptb-count">0</span>
-              </div>
-            </div>
-            <div class="ptb-table-wrap">
-              <table class="ptb-table">
-                <thead>
-                  <tr>
-                    <th>Waktu</th>
-                    <th>Ref tiket</th>
-                    <th class="pp-num">Nominal</th>
-                    <th class="pp-num">Saldo akhir</th>
-                    <th>Status</th>
-                    <th>Keterangan</th>
-                  </tr>
-                </thead>
-                <tbody id="pp-dep-hist-rows"></tbody>
-              </table>
-            </div>
-          </div>
+          <div id="pp-deposit-result" class="pp-dep-result hidden" aria-live="polite"></div>
         </section>
 
         <section id="section-workers" class="section ptb-page hidden">
@@ -714,8 +547,7 @@
                     <th>Panel</th>
                     <th>Device</th>
                     <th>Last seen</th>
-                    <th>Worker</th>
-                    <th>Sesi panel</th>
+                    <th>Status</th>
                     <th class="th-actions">Aksi</th>
                   </tr>
                 </thead>
@@ -730,68 +562,7 @@
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">History withdraw</h1>
-              <p class="portal-sec-sub">Default hari ini. Urutan seperti panel. Saring bank/e-wallet, member, rekening, nama, dan trx.</p>
-            </div>
-          </div>
-          <div class="hist-deck">
-            <div class="hist-summary hist-summary--funds" id="hist-summary" aria-busy="true">
-              <div class="hist-stat hist-stat--money is-skel"><span>Saldo TF</span><strong>Rp —</strong><small>Memuat…</small></div>
-              <div class="hist-stat is-skel"><span>Pending</span><strong>—</strong><small>Memuat…</small></div>
-              <div class="hist-stat is-skel"><span>Approved</span><strong>—</strong><small>Memuat…</small></div>
-              <div class="hist-stat is-skel"><span>Rejected</span><strong>—</strong><small>Memuat…</small></div>
-              <div class="hist-stat hist-stat--money is-skel"><span>Total nominal</span><strong>Rp —</strong><small>Memuat…</small></div>
-            </div>
-            <div class="hist-controls hist-filter-card">
-              <section class="hist-filter-section hist-filter-section--store">
-                <header class="hist-filter-head"><i data-lucide="store"></i><span>Toko</span></header>
-                <div class="hist-filter-body">
-                  <select id="hist-client" class="input-style hist-store-select" title="Pilih toko"></select>
-                </div>
-              </section>
-              <section class="hist-filter-section">
-                <header class="hist-filter-head"><i data-lucide="calendar"></i><span>Periode</span></header>
-                <div class="hist-filter-body hist-filter-body--stack">
-                  <div class="hist-range" data-range-group="awd">
-                    <button type="button" class="hist-chip is-on" data-range="today">Hari ini</button>
-                    <button type="button" class="hist-chip" data-range="yesterday">Kemarin</button>
-                    <button type="button" class="hist-chip" data-range="week">Minggu ini</button>
-                    <button type="button" class="hist-chip" data-range="lastweek">Minggu lalu</button>
-                    <button type="button" class="hist-chip" data-range="month">Bulan ini</button>
-                    <button type="button" class="hist-chip" data-range="lastmonth">Bulan lalu</button>
-                    <button type="button" class="hist-chip" data-range="custom">Rentang</button>
-                  </div>
-                  <div class="hist-custom hidden" data-range-custom="awd">
-                    <input id="hist-from" data-range-from="awd" class="input-style" type="date" title="Dari tanggal" />
-                    <span class="hist-custom-sep">sampai</span>
-                    <input id="hist-to" data-range-to="awd" class="input-style" type="date" title="Sampai tanggal" />
-                  </div>
-                </div>
-              </section>
-              <section class="hist-filter-section">
-                <header class="hist-filter-head"><i data-lucide="landmark"></i><span>Bank / e-wallet</span></header>
-                <div class="hist-filter-body hist-filter-body--chips">
-                  <div class="hist-bank-chips" id="hist-bank-chips"></div>
-                </div>
-              </section>
-              <section class="hist-filter-section hist-filter-section--last">
-                <header class="hist-filter-head"><i data-lucide="sliders-horizontal"></i><span>Status &amp; pencarian</span></header>
-                <div class="hist-fields">
-                  <label class="hist-field hist-field--select">
-                    <i data-lucide="list-filter"></i>
-                    <select id="hist-status" class="hist-select">
-                      <option value="pending" selected>Pending</option>
-                      <option value="">Semua status</option>
-                      <option value="processing">Diproses</option>
-                      <option value="approved">Approved</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
-                  </label>
-                  <label class="hist-field"><i data-lucide="search"></i><input id="hist-user" type="search" placeholder="Username" autocomplete="off" /></label>
-                  <label class="hist-field"><i data-lucide="credit-card"></i><input id="hist-rek" type="search" placeholder="No. rekening" autocomplete="off" /></label>
-                  <label class="hist-field"><i data-lucide="user"></i><input id="hist-name" type="search" placeholder="Nama rekening" autocomplete="off" /></label>
-                  <label class="hist-field"><i data-lucide="hash"></i><input id="hist-ref" type="search" placeholder="Trx / Ref" autocomplete="off" /></label>
-                </div>
-              </section>
+              <p class="portal-sec-sub">Riwayat WD per toko — filter, cari, dan export CSV.</p>
             </div>
           </div>
           <div class="ptb-panel ptb-datatable portal-table-panel">
@@ -800,7 +571,19 @@
                 <div class="ptb-panel-title"><i data-lucide="table-2"></i><span>Transaksi</span></div>
                 <span id="hist-count" class="ptb-count">0</span>
               </div>
-              <div class="ptb-dt-right">
+              <div class="ptb-dt-right portal-toolbar-right">
+                <select id="hist-client" class="input-style awd-select portal-select" title="Pilih toko"></select>
+                <div class="portal-search">
+                  <i data-lucide="search"></i>
+                  <input id="hist-q" type="search" placeholder="Cari member, bank, trx…" autocomplete="off" />
+                </div>
+                <select id="hist-status" class="input-style awd-select portal-select">
+                  <option value="">Semua status</option>
+                  <option value="pending">Pending</option>
+                  <option value="processing">Diproses</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
                 <button type="button" class="ptb-btn ptb-btn-ghost ptb-btn-sm portal-btn-responsive" id="hist-export" title="Export CSV">
                   <i data-lucide="file-down"></i><span class="btn-label">CSV</span>
                 </button>
@@ -824,13 +607,17 @@
                 <tbody id="hist-tbody"></tbody>
               </table>
             </div>
+            <div class="ptb-dt-foot portal-foot">
+              <span id="hist-foot" class="ptb-dt-meta">Pilih toko</span>
+              <span id="hist-sum" class="portal-foot-sum">Total tampil: —</span>
+            </div>
           </div>
         </section>
 
         <section id="section-howto" class="section ptb-page hidden">
           <div class="ptb-panel">
             <div class="ptb-panel-head">
-              <div class="ptb-panel-title"><i data-lucide="book-open"></i><span>Alur kerja JAMURAWD</span></div>
+              <div class="ptb-panel-title"><i data-lucide="book-open"></i><span>Alur kerja AutoWD</span></div>
             </div>
             <ol class="ptb-steps">
               <li>
@@ -924,9 +711,6 @@ LICENSE_SERVER_URL=http://127.0.0.1:8091</pre>
   </div>
 
   <div id="toast-host" class="toast-host" aria-live="polite"></div>
-  <div id="live-host" class="live-host" aria-live="polite"></div>
-  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-  <script src="/assets/js/awd-select.js?v=1"></script>
-  <script src="/assets/js/admin.js?v=83"></script>
+  <script src="/assets/js/admin.js?v=37"></script>
 </body>
 </html>

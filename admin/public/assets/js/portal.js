@@ -1292,11 +1292,63 @@
     return parts.join("");
   }
 
+  function ppParseDepositInstruction(raw) {
+    const text = cleanCopy(raw || "");
+    const amt = text.match(/Rp\.?\s*([\d][\d.]*(?:,\d+)?)/i);
+    const rek = text.match(/Rek\.?\s+([A-Za-z0-9]+)\s+(\d{5,20})/i);
+    const name = text.match(/\b(?:an\.?|a\/n)\s+([A-Za-z][A-Za-z0-9\s.'-]{0,60}?)(?=\s+Sebelum|\s*$|\s*\()/i);
+    return {
+      amountText: amt ? `Rp ${amt[1]}` : "",
+      bank: rek ? String(rek[1] || "").toUpperCase() : "",
+      account: rek ? String(rek[2] || "") : "",
+      name: name ? String(name[1] || "").trim() : "",
+    };
+  }
+
+  function ppHighlightDepositMsg(raw) {
+    let s = esc(cleanCopy(raw || ""));
+    if (!s || s === "—") return s || "—";
+    s = s.replace(/(Rp\.?\s*[\d][\d.]*(?:,\d+)?)/gi, '<strong class="pp-dep-hl pp-dep-hl--amt">$1</strong>');
+    s = s.replace(/\b(Rek\.?\s+)([A-Za-z0-9]+)\s+(\d{5,20})\b/gi,
+      '$1<strong class="pp-dep-hl pp-dep-hl--bank">$2</strong> <strong class="pp-dep-hl pp-dep-hl--rek">$3</strong>');
+    s = s.replace(/\b(an\.?|a\/n)\s+([A-Za-z][A-Za-z0-9\s.'-]{0,60}?)(?=\s+Sebelum|\s*$|\s*\()/gi,
+      '$1 <strong class="pp-dep-hl pp-dep-hl--name">$2</strong>');
+    s = s.replace(/(\(HRS\s*SAMA\))/gi, '<strong class="pp-dep-hl pp-dep-hl--warn">$1</strong>');
+    return s;
+  }
+
+  function ppDepositInstrSummary(message, existing = []) {
+    const instr = ppParseDepositInstruction(message);
+    const rows = [...existing];
+    if (instr.amountText) {
+      rows.push({
+        label: "Nominal TF",
+        html: `<strong class="pp-dep-hl pp-dep-hl--amt">${esc(instr.amountText)}</strong> <span class="pp-dep-hl-hint">harus sama</span>`,
+      });
+    }
+    if (instr.bank || instr.account) {
+      rows.push({
+        label: "Rekening",
+        html: [
+          instr.bank ? `<strong class="pp-dep-hl pp-dep-hl--bank">${esc(instr.bank)}</strong>` : "",
+          instr.account ? ppCopyChip(instr.account, "No. rekening") : "",
+        ].filter(Boolean).join(" "),
+      });
+    }
+    if (instr.name) {
+      rows.push({
+        label: "a/n",
+        html: `<strong class="pp-dep-hl pp-dep-hl--name">${esc(instr.name)}</strong>`,
+      });
+    }
+    return rows;
+  }
+
   function ppReceiptHtml({ tone = "neutral", icon = "info", title, subtitle = "", amount = null, summary = [], rows = [], message = "", messageLabel = "Pesan", messageInDetails = false, detailLabel = "Lihat detail", actions = "" }) {
     const summaryHtml = ppRowsHtml(summary);
     const detailHtml = ppRowsHtml(rows);
     const note = cleanCopy(message);
-    const noteHtml = note ? `<div class="pp-receipt-note"><span class="pp-receipt-note-label">${esc(messageLabel)}</span>${esc(note)}</div>` : "";
+    const noteHtml = note ? `<div class="pp-receipt-note"><span class="pp-receipt-note-label">${esc(messageLabel)}</span>${ppHighlightDepositMsg(note)}</div>` : "";
     const moreInner = `${detailHtml ? `<dl class="pp-receipt-rows pp-receipt-rows--more">${detailHtml}</dl>` : ""}${messageInDetails ? noteHtml : ""}`;
     const hasMore = !!moreInner.trim();
     return `
@@ -1891,7 +1943,7 @@
         <td class="pp-num">${esc(it.amount != null ? fmtRp(it.amount) : "—")}</td>
         <td class="pp-num">${esc(it.saldo_after != null ? fmtRp(it.saldo_after) : "—")}</td>
         <td><span class="pp-pill pp-pill--${view.tone}">${esc(view.label)}</span></td>
-        <td>${esc(it.message || "—")}</td>
+        <td class="pp-dep-msg">${ppHighlightDepositMsg(it.message || "—")}</td>
       </tr>`;
     }).join("");
     setHtml(tbody, html);
@@ -2540,15 +2592,18 @@
         body: JSON.stringify({ amount }),
       });
       if (!data.ok) throw new Error(data.error || data.message || "Gagal buat tiket");
+      const ticketMsg = data.message || "Ikuti instruksi transfer di pesan tiket.";
       openTrxModal(ppReceiptHtml({
         tone: "ok",
         icon: "ticket",
         title: "Tiket Deposit Dibuat",
         subtitle: "Menunggu transfer",
         amount,
-        summary: [{ label: "Ref tiket", html: ppCopyChip(data.refid, "Ref tiket") }],
+        summary: ppDepositInstrSummary(ticketMsg, [
+          { label: "Ref tiket", html: ppCopyChip(data.refid, "Ref tiket") },
+        ]),
         rows: [{ label: "Waktu", html: esc(ppNow()) }],
-        message: data.message || "Ikuti instruksi transfer di pesan tiket.",
+        message: ticketMsg,
         messageLabel: "Instruksi transfer",
         actions: `
           <button type="button" class="ptb-btn ptb-btn-primary ptb-btn-sm" id="pp-copy-ticket"><i data-lucide="copy"></i><span>Salin instruksi</span></button>
