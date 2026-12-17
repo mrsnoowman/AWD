@@ -1196,6 +1196,9 @@ def _apply_gateway_webhook(data: dict) -> None:
 def _public_deposits(client_id: str, limit: int = 50) -> dict[str, Any]:
     items = []
     for row in store.list_pp_deposits(client_id, limit=limit):
+        # Tampilkan waktu kejadian terakhir (saldo masuk / update webhook),
+        # bukan jam backfill. updated_at sudah disamakan ke webhook asli.
+        event_at = row.get("updated_at") or row.get("created_at") or ""
         items.append(
             {
                 "refid": row.get("refid") or "",
@@ -1204,7 +1207,7 @@ def _public_deposits(client_id: str, limit: int = 50) -> dict[str, Any]:
                 "status_desc": row.get("status_desc") or "",
                 "message": str(row.get("message") or ""),
                 "saldo_after": row.get("saldo_after"),
-                "created_at": row.get("updated_at") or row.get("created_at") or "",
+                "created_at": event_at,
             }
         )
     return {"ok": True, "items": items}

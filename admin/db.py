@@ -1776,11 +1776,12 @@ class Store:
         status_desc: str = "",
         message: str = "",
         saldo_after: int | None = None,
+        event_at: str | None = None,
     ) -> None:
         ref = (refid or "").strip()
         if not client_id or not ref:
             return
-        now = utc_now()
+        ts = (event_at or "").strip() or utc_now()
         with self.connect() as con:
             con.execute(
                 """
@@ -1793,7 +1794,21 @@ class Store:
                   status_desc=CASE WHEN excluded.status_desc!='' THEN excluded.status_desc ELSE pp_deposits.status_desc END,
                   message=CASE WHEN excluded.message!='' THEN excluded.message ELSE pp_deposits.message END,
                   saldo_after=COALESCE(excluded.saldo_after, pp_deposits.saldo_after),
-                  updated_at=excluded.updated_at
+                  created_at=CASE
+                    WHEN pp_deposits.created_at IS NULL OR trim(pp_deposits.created_at)='' THEN excluded.created_at
+                    WHEN excluded.created_at IS NOT NULL AND excluded.created_at < pp_deposits.created_at THEN excluded.created_at
+                    ELSE pp_deposits.created_at
+                  END,
+                  updated_at=CASE
+                    WHEN (
+                      (excluded.message!='' AND excluded.message!=COALESCE(pp_deposits.message,''))
+                      OR (excluded.saldo_after IS NOT NULL AND excluded.saldo_after IS NOT pp_deposits.saldo_after)
+                      OR (excluded.amount IS NOT NULL AND excluded.amount IS NOT pp_deposits.amount)
+                      OR (excluded.status IS NOT NULL AND excluded.status IS NOT pp_deposits.status)
+                      OR (excluded.status_desc!='' AND excluded.status_desc!=COALESCE(pp_deposits.status_desc,''))
+                    ) THEN excluded.updated_at
+                    ELSE pp_deposits.updated_at
+                  END
                 """,
                 (
                     client_id,
@@ -1803,8 +1818,8 @@ class Store:
                     status_desc or "",
                     (message or "")[:2000],
                     saldo_after,
-                    now,
-                    now,
+                    ts,
+                    ts,
                 ),
             )
 
@@ -1926,6 +1941,42 @@ class Store:
             "client_id": cid or "",
         }
 
+    def _sync_deposit_times_from_webhooks(self, client_id: str, member: str) -> None:
+        """Samakan created_at/updated_at deposit ke waktu webhook asli (bukan jam backfill)."""
+        with self.connect() as con:
+            refs = [
+                str(r["refid"] or "")
+                for r in con.execute(
+                    "SELECT refid FROM pp_deposits WHERE client_id=?",
+                    (client_id,),
+                ).fetchall()
+                if r["refid"]
+            ]
+            for ref in refs:
+                hooks = con.execute(
+                    """SELECT message, created_at FROM permatapay_webhooks
+                       WHERE refid=? AND (?='' OR member_id=?)
+                       ORDER BY id ASC""",
+                    (ref, member, member),
+                ).fetchall()
+                times = [str(h["created_at"] or "").strip() for h in hooks if str(h["created_at"] or "").strip()]
+                if not times:
+                    continue
+                first = min(times)
+                credit_times = [
+                    str(h["created_at"] or "").strip()
+                    for h in hooks
+                    if str(h["created_at"] or "").strip()
+                    and re.search(r"ditambahkan", str(h["message"] or ""), re.I)
+                ]
+                last = max(credit_times) if credit_times else max(times)
+                con.execute(
+                    """UPDATE pp_deposits
+                       SET created_at=?, updated_at=?
+                       WHERE client_id=? AND refid=?""",
+                    (first, last, client_id, ref),
+                )
+
     def backfill_deposits(self, client_id: str) -> None:
         member = ""
         with self.connect() as con:
@@ -1956,7 +2007,9 @@ class Store:
                 status_desc=str(item["status_desc"] or ""),
                 message=str(item["message"] or ""),
                 saldo_after=saldo_after,
+                event_at=str(item["created_at"] or "") or None,
             )
+        self._sync_deposit_times_from_webhooks(client_id, member)
 
     def latest_transfer_webhook(self, *, trxid: str = "", refid: str = "") -> dict[str, Any] | None:
         trx = (trxid or "").strip()
