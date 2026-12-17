@@ -6,11 +6,17 @@ import re
 import secrets
 import sqlite3
 import string
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 from urllib.parse import urlparse
+
+# reveal_awd_paid() dipanggil tiap poll portal (~8s). Throttle agar tidak
+# scan webhook+UPDATE berulang saat tidak ada perubahan bermakna.
+_REVEAL_TTL_SEC = 30.0
+_reveal_at: dict[str, float] = {}
 
 
 def utc_now() -> str:
@@ -468,6 +474,15 @@ class Store:
                            OR (a.action='approve' AND a.status='failed')
                          )
                      )"""
+            )
+            con.execute(
+                "CREATE INDEX IF NOT EXISTS idx_wd_client_status ON withdrawals(client_id, status)"
+            )
+            con.execute(
+                "CREATE INDEX IF NOT EXISTS idx_actions_client_txid ON portal_actions(client_id, txid, id DESC)"
+            )
+            con.execute(
+                "CREATE INDEX IF NOT EXISTS idx_pp_wh_member_status ON permatapay_webhooks(member_id, status)"
             )
 
     def _get_meta(self, key: str) -> str:
@@ -1158,10 +1173,12 @@ class Store:
         now = utc_now()
         out: list[dict] = []
         with self.connect() as con:
+            # Reject dulu — jangan tertahan di belakang approve yang menunggu TF.
             rows = con.execute(
                 """SELECT * FROM portal_actions
                    WHERE client_id=? AND status='queued'
-                   ORDER BY id ASC LIMIT ?""",
+                   ORDER BY CASE WHEN action='reject' THEN 0 ELSE 1 END, id ASC
+                   LIMIT ?""",
                 (client_id, max(1, min(int(limit), 50))),
             ).fetchall()
             for row in rows:
@@ -1449,12 +1466,18 @@ class Store:
         return {**payload, "approved_by": approved_by, "first_seen_at": first}
 
     def wd_transfer_index(self, client_id: str) -> list[dict[str, Any]]:
-        """Username, nama, dan rekening WD toko, untuk dilabeli di riwayat transfer."""
+        """Username, nama, dan rekening WD toko, untuk dilabeli di riwayat transfer.
+
+        Batasi baris terbaru — toko besar punya ribuan WD historis; annotate
+        History TF tidak perlu seluruh arsip.
+        """
         with self.connect() as con:
             rows = con.execute(
                 """SELECT txid, username, bank_code, account_number, account_name, amount
                    FROM withdrawals
-                   WHERE client_id=? AND txid NOT LIKE 'alert:%'""",
+                   WHERE client_id=? AND txid NOT LIKE 'alert:%'
+                   ORDER BY updated_at DESC
+                   LIMIT 2500""",
                 (client_id,),
             ).fetchall()
         return [dict(r) for r in rows]
@@ -1487,7 +1510,15 @@ class Store:
 
     def reveal_awd_paid(self, client_id: str) -> int:
         """WD yang sudah ditransfer panel ini tidak boleh tersembunyi sebagai proses panel IDN."""
-        paid = self.awd_paid_map(client_id)
+        cid = (client_id or "").strip()
+        if not cid:
+            return 0
+        now_mono = time.monotonic()
+        last = _reveal_at.get(cid, 0.0)
+        if now_mono - last < _REVEAL_TTL_SEC:
+            return 0
+        _reveal_at[cid] = now_mono
+        paid = self.awd_paid_map(cid)
         if not paid:
             return 0
         now = utc_now()
@@ -1500,7 +1531,7 @@ class Store:
                        WHERE client_id=? AND txid=?
                          AND txid NOT LIKE 'alert:%'
                          AND COALESCE(approved_by,'') NOT IN ('auto','manual')""",
-                    (via, now, client_id, txid),
+                    (via, now, cid, txid),
                 )
                 changed += int(cur.rowcount or 0)
         return changed
@@ -1513,7 +1544,11 @@ class Store:
         status: str | None = None,
     ) -> list[dict[str, Any]]:
         self.reveal_awd_paid(client_id)
-        sql = """SELECT * FROM withdrawals
+        # Jangan SELECT raw_json — payload portal Astratoto ~286KB/200 baris.
+        sql = """SELECT id, client_id, txid, username, amount, status, fund_method,
+                        bank_code, account_number, account_name, requested_at,
+                        first_seen_at, updated_at, approved_by, panel_pos
+                 FROM withdrawals
                  WHERE client_id=?
                    AND txid NOT LIKE 'alert:%'
                    AND (
@@ -1554,12 +1589,16 @@ class Store:
             item["awd_busy"] = False
         if not items:
             return
+        txids = sorted({str(it.get("txid") or "") for it in items if it.get("txid")})
+        if not txids:
+            return
+        placeholders = ",".join("?" for _ in txids)
         with self.connect() as con:
             rows = con.execute(
-                """SELECT id, txid, action, status, error, source FROM portal_actions
-                   WHERE client_id=?
-                   ORDER BY id DESC""",
-                (client_id,),
+                f"""SELECT id, txid, action, status, error, source FROM portal_actions
+                    WHERE client_id=? AND txid IN ({placeholders})
+                    ORDER BY id DESC""",
+                [client_id, *txids],
             ).fetchall()
         succeeded: set[str] = set()
         failed: dict[str, list[str]] = {}

@@ -1049,7 +1049,8 @@
   }
 
   async function loadRows() {
-    const data = await api("/api/portal/withdrawals?limit=500");
+    // 200 cukup untuk antrian + jejak AWD; 500 membengkak payload tanpa manfaat UX.
+    const data = await api("/api/portal/withdrawals?limit=200");
     const items = data.items || [];
     const stamp = withdrawalStamp(items);
     if (stamp === rowsStamp) return;
@@ -2415,7 +2416,8 @@
     lucideCreate();
     if (!window.__ppLiveWatch) {
       window.__ppLiveTick = 0;
-      window.__ppLiveWatch = setInterval(pollPortal, 8000);
+      // 10s: cukup responsif, kurangi beban render + API saat tab terbuka lama.
+      window.__ppLiveWatch = setInterval(pollPortal, 10000);
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) pollPortal();
       });
@@ -2440,7 +2442,8 @@
       return;
     }
     if (name === "riwayat-deposit") {
-      loadPortalDeposits(true).catch(() => {});
+      // Deposit jarang berubah — poll lebih jarang dari WD.
+      if (live) loadPortalDeposits(true).catch(() => {});
       return;
     }
     if (name === "riwayat-tf" && live) loadPortalHistory(true).catch(() => {});

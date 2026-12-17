@@ -13,7 +13,7 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-_SALDO_TTL_SEC = 20
+_SALDO_TTL_SEC = 30
 _saldo_cache: dict[str, dict[str, Any]] = {}
 
 

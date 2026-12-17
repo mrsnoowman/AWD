@@ -2538,7 +2538,8 @@
     renderClients();
     renderWorkers();
     renderHistSelect();
-    loadPermataPay(true).catch(() => {});
+    // Boot/refresh daftar toko: jangan hit balance API semua toko sekaligus.
+    loadPermataPay(false).catch(() => {});
     lucideCreate();
   }
 
@@ -2699,7 +2700,7 @@
     lucideCreate();
     if (!window.__adminLiveWatch) {
       window.__adminLiveTick = 0;
-      window.__adminLiveWatch = setInterval(pollAdmin, 8000);
+      window.__adminLiveWatch = setInterval(pollAdmin, 10000);
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) pollAdmin();
       });
@@ -2712,7 +2713,8 @@
     const live = tick % 3 === 0;
     const name = adminSection;
     if (name === "clients" || name === "workers") {
-      refreshLists().catch(() => {});
+      // Daftar toko/worker: cukup tiap ~30s, bukan tiap 10s.
+      if (live) refreshLists().catch(() => {});
       return;
     }
     if (name === "history") {
@@ -2724,12 +2726,13 @@
       return;
     }
     if (name === "riwayat-deposit") {
-      loadAdminDeposits(true).catch(() => {});
+      if (live) loadAdminDeposits(true).catch(() => {});
       return;
     }
     if (name === "riwayat-tf" && live) {
       loadPpHistory(true).catch(() => {});
-      loadPpWebhooks().catch(() => {});
+      // Webhook log jarang dipakai — jangan tarik tiap siklus history.
+      if (tick % 6 === 0) loadPpWebhooks().catch(() => {});
     }
   }
 

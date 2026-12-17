@@ -131,8 +131,10 @@ class PermataPayConfig:
     pin: str
     password: str
     product_map: dict[str, str]
-    poll_timeout_sec: float = 90.0
-    poll_interval_sec: float = 3.0
+    # Sebagian besar TF sukses selesai <35s. Timeout lebih pendek melepas
+    # antrian portal (reject/approve lain) — sisanya lewat jalur confirming.
+    poll_timeout_sec: float = 55.0
+    poll_interval_sec: float = 2.5
 
     @property
     def enabled(self) -> bool:
@@ -403,6 +405,24 @@ class PermataPayClient:
             },
         )
 
+    @staticmethod
+    def _dest_fail_message(row: dict | None) -> str:
+        """Pesan tujuan salah dari payload meski status belum final."""
+        if not isinstance(row, dict):
+            return ""
+        text = " ".join(
+            str(row.get(k) or "")
+            for k in ("message", "statusDesc", "status_desc", "sn")
+        ).lower()
+        needles = (
+            "nomor tujuan salah",
+            "tujuan salah",
+            "rekening tidak valid",
+            "nomor tidak valid",
+            "tidak terdaftar",
+        )
+        return next((n for n in needles if n in text), "")
+
     def wait_final(self, trxid: int | str | None, *, seed: dict | None = None) -> dict:
         """Poll GetTrx sampai status final. Jika trxid belum ada, pakai seed status."""
         if seed:
@@ -414,6 +434,9 @@ class PermataPayClient:
                     str(seed.get("message") or seed.get("status_desc") or f"TF gagal status={st}"),
                     seed,
                 )
+            dest = self._dest_fail_message(seed)
+            if dest:
+                raise PermataPayError(str(seed.get("message") or seed.get("status_desc") or dest), seed)
         if not trxid:
             # belum ada trxid — anggap masih proses; tanpa poll id kita tidak bisa cek
             raise PermataPayError(
@@ -439,6 +462,12 @@ class PermataPayClient:
                 raise PermataPayError(
                     str(last.get("statusDesc") or last.get("status_desc") or last.get("message") or f"TF gagal {st}"),
                     last,
+                )
+            dest = self._dest_fail_message(last if isinstance(last, dict) else None)
+            if dest:
+                raise PermataPayError(
+                    str(last.get("message") or last.get("statusDesc") or last.get("status_desc") or dest),
+                    last if isinstance(last, dict) else {"message": dest},
                 )
             time.sleep(self.cfg.poll_interval_sec)
         raise PermataPayError(f"Timeout menunggu hasil TF trxid={trxid}", last)

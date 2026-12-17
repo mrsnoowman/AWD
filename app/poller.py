@@ -389,6 +389,13 @@ class WithdrawPoller:
 
     def _process_portal_actions(self) -> None:
         actions = claim_portal_actions(self.settings, limit=10)
+        # Safety net: reject lebih dulu meski claim sudah mengurutkan.
+        actions.sort(
+            key=lambda a: (
+                0 if str(a.get("action") or "") == "reject" else 1,
+                int(a.get("id") or 0),
+            )
+        )
         for act in actions:
             action_id = int(act.get("id") or 0)
             txid = str(act.get("txid") or "")
