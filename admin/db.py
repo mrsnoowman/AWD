@@ -23,12 +23,17 @@ def _id_amount(raw: str) -> int | None:
 
 
 def _ticket_amounts(message: str) -> tuple[int | None, int | None]:
+    """Ambil nominal & saldo akhir dari teks webhook tiket.
+
+    Format bisa titik (5.000.516) atau koma (5,000,265). Parser lama
+    hanya menerima titik, jadi nominal koma terpotong jadi Rp 5 / Rp 6.
+    """
     added = None
     saldo_after = None
-    added_m = re.search(r"ditambahkan\s+Rp\.?\s*([\d.]+)", message or "", re.I)
+    added_m = re.search(r"ditambahkan\s+Rp\.?\s*([\d.,]+)", message or "", re.I)
     if added_m:
         added = _id_amount(added_m.group(1))
-    after_m = re.search(r"=\s*([\d.]+)", message or "")
+    after_m = re.search(r"=\s*([\d.,]+)", message or "")
     if after_m:
         saldo_after = _id_amount(after_m.group(1))
     return added, saldo_after
