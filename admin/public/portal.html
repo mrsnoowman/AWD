@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/assets/css/app.css?v=4">
   <link rel="stylesheet" href="/assets/css/admin-extra.css?v=6">
   <link rel="stylesheet" href="/assets/css/awd-extra.css?v=79">
-  <link rel="stylesheet" href="/assets/css/pp-history.css?v=7">
+  <link rel="stylesheet" href="/assets/css/pp-history.css?v=8">
   <link rel="stylesheet" href="/assets/css/pp-receipt.css?v=14">
 </head>
 <body class="ptb-admin awd-portal">
@@ -244,7 +244,7 @@
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">History withdraw</h1>
-              <p class="portal-sec-sub">Default hari ini. Urutan seperti panel. Saring bank/e-wallet, lalu multi-select untuk proses beberapa WD sekaligus.</p>
+              <p class="portal-sec-sub">Default hari ini. Urutan default mengikuti antrian panel (IDN/UG). Klik judul kolom untuk mengurutkan; klik sampai hilang panah untuk kembali ke urutan panel.</p>
             </div>
           </div>
           <div class="hist-deck">
@@ -331,12 +331,12 @@
                 <thead>
                   <tr>
                     <th class="th-check"><input type="checkbox" id="wd-check-all" title="Pilih semua pending di filter" /></th>
-                    <th>Waktu</th>
-                    <th>Member</th>
-                    <th>Nominal</th>
-                    <th>Tujuan</th>
-                    <th>Status</th>
-                    <th>Trx</th>
+                    <th class="th-sortable" data-sort-table="wd" data-sort="when" title="Urutkan. Klik lagi untuk balik ke urutan panel.">Waktu</th>
+                    <th class="th-sortable" data-sort-table="wd" data-sort="member" title="Urutkan. Klik lagi untuk balik ke urutan panel.">Member</th>
+                    <th class="th-sortable" data-sort-table="wd" data-sort="amount" title="Urutkan. Klik lagi untuk balik ke urutan panel.">Nominal</th>
+                    <th class="th-sortable" data-sort-table="wd" data-sort="bank" title="Urutkan. Klik lagi untuk balik ke urutan panel.">Tujuan</th>
+                    <th class="th-sortable" data-sort-table="wd" data-sort="status" title="Urutkan. Klik lagi untuk balik ke urutan panel.">Status</th>
+                    <th class="th-sortable" data-sort-table="wd" data-sort="txid" title="Urutkan. Klik lagi untuk balik ke urutan panel.">Trx</th>
                     <th class="th-actions">Aksi</th>
                   </tr>
                 </thead>
@@ -637,7 +637,7 @@
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">History Deposit</h1>
-              <p class="portal-sec-sub">Tiket top-up toko ini. Total mengikuti filter yang aktif.</p>
+              <p class="portal-sec-sub">Tiket top-up toko ini. Default terbaru dulu. Klik judul kolom untuk mengurutkan.</p>
             </div>
             <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-dep-hist-load" title="Muat ulang">
               <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
@@ -700,12 +700,12 @@
                 <table class="ptb-table">
                   <thead>
                     <tr>
-                      <th>Waktu</th>
-                      <th>Ref tiket</th>
-                      <th class="pp-num">Nominal</th>
-                      <th class="pp-num">Saldo akhir</th>
-                      <th>Status</th>
-                      <th>Keterangan</th>
+                      <th class="th-sortable" data-sort-table="dep" data-sort="when" title="Urutkan. Klik lagi untuk urutan default.">Waktu</th>
+                      <th class="th-sortable" data-sort-table="dep" data-sort="ref" title="Urutkan. Klik lagi untuk urutan default.">Ref tiket</th>
+                      <th class="pp-num th-sortable" data-sort-table="dep" data-sort="amount" title="Urutkan. Klik lagi untuk urutan default.">Nominal</th>
+                      <th class="pp-num th-sortable" data-sort-table="dep" data-sort="saldo" title="Urutkan. Klik lagi untuk urutan default.">Saldo akhir</th>
+                      <th class="th-sortable" data-sort-table="dep" data-sort="status" title="Urutkan. Klik lagi untuk urutan default.">Status</th>
+                      <th class="th-sortable" data-sort-table="dep" data-sort="note" title="Urutkan. Klik lagi untuk urutan default.">Keterangan</th>
                     </tr>
                   </thead>
                   <tbody id="pp-dep-hist-rows"></tbody>
@@ -720,7 +720,7 @@
           <div class="portal-sec-head">
             <div>
               <h1 class="portal-sec-title">History TF</h1>
-              <p class="portal-sec-sub">Default hari ini. Saring username, rekening, nama, dan trx.</p>
+              <p class="portal-sec-sub">Default hari ini (terbaru dulu). Klik judul kolom untuk mengurutkan; klik sampai hilang panah untuk kembali ke urutan default.</p>
             </div>
             <button type="button" class="ptb-btn ptb-btn-ghost portal-btn-responsive" id="pp-hist-load" title="Muat ulang">
               <i data-lucide="refresh-cw"></i><span class="btn-label">Refresh</span>
@@ -825,13 +825,13 @@
                   <table class="ptb-table" id="pp-hist-table">
                     <thead>
                       <tr>
-                        <th>Username</th>
-                        <th>Tujuan</th>
-                        <th>Waktu</th>
-                        <th>TrxID</th>
-                        <th>Produk</th>
-                        <th class="pp-num">Nominal</th>
-                        <th>Status</th>
+                        <th class="th-sortable" data-sort-table="tf" data-sort="user" title="Urutkan. Klik lagi untuk urutan default.">Username</th>
+                        <th class="th-sortable" data-sort-table="tf" data-sort="dest" title="Urutkan. Klik lagi untuk urutan default.">Tujuan</th>
+                        <th class="th-sortable" data-sort-table="tf" data-sort="when" title="Urutkan. Klik lagi untuk urutan default.">Waktu</th>
+                        <th class="th-sortable" data-sort-table="tf" data-sort="trx" title="Urutkan. Klik lagi untuk urutan default.">TrxID</th>
+                        <th class="th-sortable" data-sort-table="tf" data-sort="product" title="Urutkan. Klik lagi untuk urutan default.">Produk</th>
+                        <th class="pp-num th-sortable" data-sort-table="tf" data-sort="amount" title="Urutkan. Klik lagi untuk urutan default.">Nominal</th>
+                        <th class="th-sortable" data-sort-table="tf" data-sort="status" title="Urutkan. Klik lagi untuk urutan default.">Status</th>
                         <th class="th-actions">Aksi</th>
                       </tr>
                     </thead>
@@ -1052,6 +1052,6 @@
   <div id="live-host" class="live-host" aria-live="polite"></div>
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
   <script src="/assets/js/awd-select.js?v=1"></script>
-  <script src="/assets/js/portal.js?v=63"></script>
+  <script src="/assets/js/portal.js?v=64"></script>
 </body>
 </html>

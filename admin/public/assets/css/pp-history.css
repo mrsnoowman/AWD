@@ -135,3 +135,39 @@ th.pp-num {
   font-weight: inherit;
   font-variant-numeric: normal;
 }
+
+th.th-sortable {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+th.th-sortable::after {
+  content: "⇅";
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0.35;
+  font-weight: 700;
+}
+
+th.th-sortable:hover::after {
+  opacity: 0.7;
+}
+
+th.th-sortable.is-asc::after {
+  content: "↑";
+  opacity: 0.95;
+  color: #0d9488;
+}
+
+th.th-sortable.is-desc::after {
+  content: "↓";
+  opacity: 0.95;
+  color: #0d9488;
+}
+
+.dark th.th-sortable.is-asc::after,
+.dark th.th-sortable.is-desc::after {
+  color: #5eead4;
+}

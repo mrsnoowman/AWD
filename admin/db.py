@@ -1842,7 +1842,7 @@ class Store:
             rows = con.execute(
                 """SELECT refid, amount, status, status_desc, message, saldo_after, created_at, updated_at
                    FROM pp_deposits WHERE client_id=?
-                   ORDER BY id DESC LIMIT ?""",
+                   ORDER BY COALESCE(updated_at, created_at) DESC, id DESC LIMIT ?""",
                 (client_id, lim),
             ).fetchall()
         return [dict(r) for r in rows]

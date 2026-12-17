@@ -624,6 +624,119 @@
     });
   }
 
+  // Sort tabel history. dir 0 = urutan default (WD = seperti panel IDN/UG).
+  const histSort = {
+    wd: { col: "", dir: 0 },
+    dep: { col: "", dir: 0 },
+    tf: { col: "", dir: 0 },
+  };
+
+  function cmpSortVal(a, b) {
+    if (a == null && b == null) return 0;
+    if (a == null) return 1;
+    if (b == null) return -1;
+    if (typeof a === "number" && typeof b === "number") {
+      if (Number.isNaN(a) && Number.isNaN(b)) return 0;
+      if (Number.isNaN(a)) return 1;
+      if (Number.isNaN(b)) return -1;
+      return a - b;
+    }
+    return String(a).localeCompare(String(b), "id", { numeric: true, sensitivity: "base" });
+  }
+
+  function paintHistSortHeaders(tableKey) {
+    $$(`th.th-sortable[data-sort-table="${tableKey}"]`).forEach((th) => {
+      const col = th.getAttribute("data-sort") || "";
+      const st = histSort[tableKey] || { col: "", dir: 0 };
+      const active = st.col === col && st.dir !== 0;
+      th.classList.toggle("is-sorted", active);
+      th.classList.toggle("is-asc", active && st.dir === 1);
+      th.classList.toggle("is-desc", active && st.dir === -1);
+      th.setAttribute("aria-sort", active ? (st.dir === 1 ? "ascending" : "descending") : "none");
+    });
+  }
+
+  function cycleHistSort(tableKey, col) {
+    const st = histSort[tableKey];
+    if (!st || !col) return;
+    if (st.col !== col) {
+      st.col = col;
+      st.dir = 1;
+    } else if (st.dir === 1) {
+      st.dir = -1;
+    } else {
+      st.col = "";
+      st.dir = 0;
+    }
+    paintHistSortHeaders(tableKey);
+  }
+
+  function applyHistSort(tableKey, items, getters, defaultSort) {
+    const base = defaultSort(items.slice());
+    base.forEach((it, i) => {
+      it._sortOrd = i;
+    });
+    const st = histSort[tableKey] || { col: "", dir: 0 };
+    if (!st.col || !st.dir) return base;
+    const get = getters[st.col];
+    if (!get) return base;
+    const dir = st.dir;
+    return base.slice().sort((a, b) => {
+      const cmp = cmpSortVal(get(a), get(b));
+      if (cmp) return dir * cmp;
+      return (a._sortOrd || 0) - (b._sortOrd || 0);
+    });
+  }
+
+  const wdSortGetters = {
+    when: (w) => wdWhenKey(w),
+    member: (w) => String(w.username || ""),
+    amount: (w) => parseAmount(w.amount),
+    bank: (w) => `${w.bank_code || ""} ${w.account_number || ""} ${w.account_name || ""}`,
+    status: (w) => rowStatusMeta(w).label,
+    txid: (w) => String(w.txid || ""),
+  };
+
+  const depSortGetters = {
+    when: (it) => String(it.created_at || ""),
+    ref: (it) => String(it.refid || ""),
+    amount: (it) => Number(it.amount) || 0,
+    saldo: (it) => (it.saldo_after == null ? Number.NaN : Number(it.saldo_after)),
+    status: (it) => depositView(it).label,
+    note: (it) => String(it.message || ""),
+  };
+
+  const tfSortGetters = {
+    user: (it) => String(tfParty(it).user || ""),
+    dest: (it) => {
+      const who = tfParty(it);
+      return `${who.account || ""} ${who.name || ""}`;
+    },
+    when: (it) => String(it.tgl_entri || it.timestamp || ""),
+    trx: (it) => String(it.kode ?? it.trxid ?? ""),
+    product: (it) => ppProductLabel(String(it.kode_produk || it.product || "")),
+    amount: (it) => Number(it.harga != null ? it.harga : it.qty) || 0,
+    status: (it) => String(it.statusDesc || it.status_desc || ppStatusLabel(it.status)[0] || ""),
+  };
+
+  function sortDepositsDefault(items) {
+    return items.slice().sort((a, b) => {
+      const ka = String(a.created_at || "");
+      const kb = String(b.created_at || "");
+      if (ka && kb && ka !== kb) return ka < kb ? 1 : -1;
+      return String(b.refid || "").localeCompare(String(a.refid || ""), undefined, { numeric: true });
+    });
+  }
+
+  function sortTfDefault(items) {
+    return items.slice().sort((a, b) => {
+      const ka = String(a.tgl_entri || a.timestamp || "");
+      const kb = String(b.tgl_entri || b.timestamp || "");
+      if (ka && kb && ka !== kb) return ka < kb ? 1 : -1;
+      return String(b.kode ?? b.trxid ?? "").localeCompare(String(a.kode ?? a.trxid ?? ""), undefined, { numeric: true });
+    });
+  }
+
   let wdBankFilter = "";
   const wdSelected = new Set();
 
@@ -660,7 +773,7 @@
     const rows = wdBankFilter
       ? base.filter((w) => bankKey(w) === wdBankFilter)
       : base;
-    return sortLikePanel(rows);
+    return applyHistSort("wd", rows, wdSortGetters, sortLikePanel);
   }
 
   function paintBankChips() {
@@ -858,6 +971,7 @@
     const previewEl = $("#preview-rows");
     const rowsChanged = setHtml(rowsEl, rowsHtml);
     const previewChanged = setHtml(previewEl, previewHtml);
+    paintHistSortHeaders("wd");
     if (rowsChanged || previewChanged) lucideCreate();
     if (currentSection === "history") ensureWdFunds(false).catch(() => {});
   }
@@ -1891,7 +2005,7 @@
     const ref = ($("#dep-ref")?.value || "").trim().toLowerCase();
     const from = key === "all" ? "" : (document.querySelector('[data-range-from="dep"]')?.value || "");
     const to = key === "all" ? "" : (document.querySelector('[data-range-to="dep"]')?.value || from);
-    return depItems.filter((it) => {
+    const filtered = depItems.filter((it) => {
       const view = depositView(it);
       if (status && view.kind !== status) return false;
       if (ref && !String(it.refid || "").toLowerCase().includes(ref)) return false;
@@ -1901,6 +2015,7 @@
       }
       return true;
     });
+    return applyHistSort("dep", filtered, depSortGetters, sortDepositsDefault);
   }
 
   function paintDepositSummary(items) {
@@ -1924,6 +2039,7 @@
     const tbody = $("#pp-dep-hist-rows");
     const items = filteredDeposits();
     paintDepositSummary(items);
+    paintHistSortHeaders("dep");
     const countEl = $("#pp-dep-hist-count");
     if (countEl) countEl.textContent = String(items.length);
     if (!tbody) return;
@@ -1978,7 +2094,7 @@
     const rek = ($("#pp-hist-rek")?.value || "").replace(/\D/g, "");
     const name = ($("#pp-hist-name")?.value || "").trim().toLowerCase();
     const ref = ($("#pp-hist-ref")?.value || "").trim().toLowerCase();
-    return ppHistItems.filter((it) => {
+    const filtered = ppHistItems.filter((it) => {
       if (status && tfTone(it) !== status) return false;
       const who = tfParty(it);
       if (!hasText(who.user, user)) return false;
@@ -1991,11 +2107,13 @@
       }
       return true;
     });
+    return applyHistSort("tf", filtered, tfSortGetters, sortTfDefault);
   }
 
   function renderTfTable(message) {
     const tbody = $("#pp-hist-rows");
     const items = filteredTfItems();
+    paintHistSortHeaders("tf");
     const stats = sumSuccess(items);
     const countEl = $("#pp-hist-count");
     const summary = $("#pp-hist-summary");
@@ -2695,6 +2813,18 @@
     } finally {
       if (submit) submit.disabled = false;
     }
+  });
+
+  document.addEventListener("click", (e) => {
+    const th = e.target.closest("th.th-sortable[data-sort-table]");
+    if (!th) return;
+    const tableKey = th.getAttribute("data-sort-table") || "";
+    const col = th.getAttribute("data-sort") || "";
+    if (!tableKey || !col || !histSort[tableKey]) return;
+    cycleHistSort(tableKey, col);
+    if (tableKey === "wd") renderTable();
+    else if (tableKey === "dep") renderDepositTable();
+    else if (tableKey === "tf") renderTfTable();
   });
 
   $("#pp-dep-hist-load")?.addEventListener("click", () => loadPortalDeposits());
