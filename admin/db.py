@@ -460,6 +460,7 @@ class Store:
                       )"""
             )
             # Pulihkan reject/approve AWD yang sempat tertimpa jadi 'panel'.
+            # Hanya aksi 'done' — approve failed lalu selesai di panel IDN bukan "Approve manual" AWD.
             con.execute(
                 """UPDATE withdrawals SET approved_by='manual'
                    WHERE approved_by='panel'
@@ -469,10 +470,22 @@ class Store:
                        WHERE a.client_id = withdrawals.client_id
                          AND a.txid = withdrawals.txid
                          AND a.source = 'portal'
-                         AND (
-                           (a.action IN ('approve','reject') AND a.status='done')
-                           OR (a.action='approve' AND a.status='failed')
-                         )
+                         AND a.action IN ('approve','reject')
+                         AND a.status='done'
+                     )"""
+            )
+            # Koreksi data lama: sempat ditandai manual hanya karena approve gagal.
+            con.execute(
+                """UPDATE withdrawals SET approved_by='panel'
+                   WHERE approved_by='manual'
+                     AND lower(status) IN ('1','approved','approve','2','3','rejected','reject')
+                     AND NOT EXISTS (
+                       SELECT 1 FROM portal_actions a
+                       WHERE a.client_id = withdrawals.client_id
+                         AND a.txid = withdrawals.txid
+                         AND a.source = 'portal'
+                         AND a.action IN ('approve','reject')
+                         AND a.status='done'
                      )"""
             )
             con.execute(
@@ -1495,7 +1508,7 @@ class Store:
             ).fetchall()
             actions = con.execute(
                 """SELECT DISTINCT txid FROM portal_actions
-                   WHERE client_id=? AND action='approve'""",
+                   WHERE client_id=? AND action='approve' AND status='done'""",
                 (client_id,),
             ).fetchall()
         manual = {str(row["txid"]) for row in actions if row["txid"]}
