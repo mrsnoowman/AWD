@@ -1294,7 +1294,7 @@
 
   function ppParseDepositInstruction(raw) {
     const text = cleanCopy(raw || "");
-    const amt = text.match(/Rp\.?\s*([\d][\d.]*(?:,\d+)?)/i);
+    const amt = text.match(/Rp\.?\s*([\d][\d.,]*)/i);
     const rek = text.match(/Rek\.?\s+([A-Za-z0-9]+)\s+(\d{5,20})/i);
     const name = text.match(/\b(?:an\.?|a\/n)\s+([A-Za-z][A-Za-z0-9\s.'-]{0,60}?)(?=\s+Sebelum|\s*$|\s*\()/i);
     return {
@@ -1308,7 +1308,7 @@
   function ppHighlightDepositMsg(raw) {
     let s = esc(cleanCopy(raw || ""));
     if (!s || s === "—") return s || "—";
-    s = s.replace(/(Rp\.?\s*[\d][\d.]*(?:,\d+)?)/gi, '<strong class="pp-dep-hl pp-dep-hl--amt">$1</strong>');
+    s = s.replace(/(Rp\.?\s*[\d][\d.,]*)/gi, '<strong class="pp-dep-hl pp-dep-hl--amt">$1</strong>');
     s = s.replace(/\b(Rek\.?\s+)([A-Za-z0-9]+)\s+(\d{5,20})\b/gi,
       '$1<strong class="pp-dep-hl pp-dep-hl--bank">$2</strong> <strong class="pp-dep-hl pp-dep-hl--rek">$3</strong>');
     s = s.replace(/\b(an\.?|a\/n)\s+([A-Za-z][A-Za-z0-9\s.'-]{0,60}?)(?=\s+Sebelum|\s*$|\s*\()/gi,
