@@ -480,26 +480,41 @@ class UGPanelClient:
     def _parse_bank(self, blob: str) -> dict[str, str]:
         text = re.sub(r"\s+", " ", blob or "").strip()
         bank = ""
-        m_bank = re.search(r"Bank\s*/\s*([A-Za-z0-9 _-]+)", text, re.I)
+        # UG e-wallet baris: "E-wallet / DANA" (bukan "Bank / …"). Ambil 1 token kode saja.
+        m_bank = re.search(
+            r"(?:Bank|E-?\s*wallet|Wallet)\s*/\s*([A-Za-z][A-Za-z0-9_-]*)",
+            text,
+            re.I,
+        )
         if m_bank:
-            bank = re.sub(r"\s+", " ", m_bank.group(1)).strip()
-            bank = re.sub(r"\bBKESEA\b", "", bank, flags=re.I).strip()
+            bank = m_bank.group(1).strip()
+            bank = re.sub(r"(?i)^BKESEA$", "", bank).strip()
         num = ""
         m_num = re.search(r"(\d{8,18})", text)
         if m_num:
             num = m_num.group(1)
         name = ""
-        # "NAME / BANK num" or trailing name before digits
-        m_name = re.search(
-            r"([A-Za-z][A-Za-z0-9 .,'-]{1,60}?)\s*/\s*[A-Za-z]",
+        # Ambil kandidat terakhir "NAME / DANA 08…" — yang pertama sering tercemar label Game Wallet.
+        for m in re.finditer(
+            r"([A-Za-z][A-Za-z0-9 .,'-]{0,40}?)\s*/\s*[A-Za-z][A-Za-z0-9_-]*\s+\d{8,}",
             text,
-        )
-        if m_name:
-            name = m_name.group(1).strip()
+        ):
+            cand = re.sub(r"(?i)\bgame\s*wallet\b", " ", m.group(1))
+            cand = re.sub(r"\b[0-9A-Za-z]{12,}\b", " ", cand)
+            cand = re.sub(r"\s+", " ", cand).strip(" /-")
+            if not cand or cand.lower() in {"wallet", "game", "bank", "e-wallet", "ewallet"}:
+                continue
+            # Bila masih ada sisa mash, pakai token terakhir (nama rekening).
+            if " " in cand and re.search(r"[0-9]", cand):
+                cand = cand.split()[-1]
+            name = cand
         if not name:
-            m2 = re.search(r"([A-Za-z][A-Za-z0-9 .,'-]{1,60})\s+\d{8,}", text)
-            if m2:
-                name = m2.group(1).strip()
+            for m2 in re.finditer(r"([A-Za-z][A-Za-z0-9 .,'-]{1,40})\s+\d{8,}", text):
+                cand = re.sub(r"(?i)\bgame\s*wallet\b", " ", m2.group(1))
+                cand = re.sub(r"\s+", " ", cand).strip(" /-")
+                if cand and cand.lower() not in {"wallet", "game", "bank"}:
+                    name = cand.split()[-1] if " " in cand else cand
+        name = re.sub(r"\s+", " ", name).strip(" /-")
         code = (bank or "").split()[0].upper() if bank else ""
         return {
             "bank_code": code or bank,
@@ -536,12 +551,52 @@ class UGPanelClient:
                     continue
             date_m = re.search(r"(20\d{2}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})", tr)
             requested_at = date_m.group(1) if date_m else ""
-            fund_m = re.search(r"Bank\s*/\s*([^<]+)", tr, re.I)
-            fund = re.sub(r"\s+", " ", fund_m.group(1)).strip() if fund_m else ""
+            # Kolom fund UG: "Bank / BCA" atau "E-wallet / DANA"
+            fund = ""
+            for td in re.findall(r"<td[^>]*>([\s\S]*?)</td>", tr, re.I):
+                td_txt = re.sub(r"\s+", " ", _plain(td)).strip()
+                m_fund = re.search(
+                    r"(?:Bank|E-?\s*wallet|Wallet)\s*/\s*([A-Za-z][A-Za-z0-9_-]*)",
+                    td_txt,
+                    re.I,
+                )
+                if m_fund:
+                    fund = m_fund.group(1).strip()
+                    break
+            if not fund:
+                fund_m = re.search(
+                    r"(?:Bank|E-?\s*wallet|Wallet)\s*/\s*([A-Za-z][A-Za-z0-9_-]*)",
+                    tr,
+                    re.I,
+                )
+                fund = fund_m.group(1).strip() if fund_m else ""
             # account cell often duplicates name + number
             bank = self._parse_bank(_plain(tr))
-            if fund and not bank.get("bank_code"):
-                bank = self._parse_bank(f"Bank / {fund} {bank.get('account_number','')} {bank.get('account_name','')}")
+            # Kolom rekening UG: "syaifulbahri / DANA 0858…" lebih bersih dari plain seluruh baris.
+            for td in re.findall(r"<td[^>]*>([\s\S]*?)</td>", tr, re.I):
+                td_txt = re.sub(r"\s+", " ", _plain(td)).strip()
+                m_acc = re.search(
+                    r"^([A-Za-z][A-Za-z0-9 .,'-]{1,60}?)\s*/\s*([A-Za-z][A-Za-z0-9_-]*)\s+(\d{8,18})\s*$",
+                    td_txt,
+                )
+                if not m_acc:
+                    continue
+                bank["account_name"] = m_acc.group(1).strip()
+                bank["account_number"] = m_acc.group(3)
+                if not fund:
+                    fund = m_acc.group(2).strip()
+                break
+            if fund:
+                fund_code = fund.split()[0].upper()
+                if fund_code and fund_code not in {"GAME", "WALLET"}:
+                    bank["bank_code"] = fund_code
+                    bank["code"] = fund_code
+                    bank["name"] = fund_code
+            if fund and not bank.get("account_number"):
+                bank = self._parse_bank(
+                    f"E-wallet / {fund} {bank.get('account_number','')} {bank.get('account_name','')}"
+                )
+
             confirm = ""
             m_c = re.search(
                 rf'href=["\']([^"\']*instant_transaction/confirm/{re.escape(txid)})["\']',
