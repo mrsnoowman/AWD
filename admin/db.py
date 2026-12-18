@@ -147,7 +147,8 @@ def _wd_is_rejected(status: str) -> bool:
     return str(status or "").strip().lower() in {"2", "3", "rejected", "reject"}
 
 
-_AWD_REF = re.compile(r"^AWD-([A-Za-z0-9]{4,8})-(\d+)$")
+# UG txid alfanumerik (00WKT…); IDN tetap numerik. Jangan batasi group-2 ke \d+ saja.
+_AWD_REF = re.compile(r"^AWD-([A-Za-z0-9]{4,8})-([A-Za-z0-9]+)$")
 
 
 _GENERIC_TF_ERROR = (
