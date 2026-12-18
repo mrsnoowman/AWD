@@ -449,8 +449,10 @@
   function awdBusy(w) {
     if (w?.awd_busy) return true;
     const text = String(w?.action_error || "");
+    // Hak panel / double-confirm: TF mungkin sudah sukses — jangan loop "Diproses".
+    if (/process denied|double confirm|menolak confirm|confirm manual/i.test(text)) return false;
     if (/^Auto WD:/i.test(text)) return true;
-    if (/Timeout menunggu hasil TF/i.test(text) && statusKind(w?.status) !== "approved") return true;
+    if (/Timeout menunggu hasil TF|Transfer masih dicek/i.test(text) && statusKind(w?.status) !== "approved") return true;
     return false;
   }
 

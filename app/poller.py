@@ -48,6 +48,33 @@ def _already_off_pending(err: BaseException) -> bool:
     return "tidak ditemukan di pending" in str(err).lower()
 
 
+def _panel_confirm_blocked(err: BaseException) -> bool:
+    """Panel menolak confirm permanen (hak / double-confirm). Retry tidak akan membantu."""
+    text = str(err).lower()
+    return any(
+        part in text
+        for part in (
+            "process denied",
+            "double-confirm",
+            "double confirm",
+            "need double confirm",
+            "cek hak confirm",
+            "cek hak operator",
+            "hak confirm/reject",
+        )
+    )
+
+
+def _tf_ok_panel_blocked_msg(trxid: str, err: BaseException) -> str:
+    detail = re.sub(r"\s+", " ", str(err or "")).strip()[:180]
+    trx = str(trxid or "").strip()
+    head = f"TF sukses trxid={trx}." if trx else "TF sudah sukses."
+    return (
+        f"{head} Panel menolak confirm (Process denied / Need Double Confirm). "
+        f"Confirm manual di panel — jangan approve ulang. ({detail})"
+    )[:500]
+
+
 def _parse_amount(v: Any) -> int:
     digits = re.sub(r"[^\d]", "", str(v or ""))
     return int(digits) if digits else 0
@@ -261,6 +288,11 @@ class WithdrawPoller:
                     if _already_off_pending(e):
                         report_action_result(self.settings, action_id, ok=True)
                         log.info("TF timeout sudah selesai di panel %s trxid=%s", txid, trxid)
+                        continue
+                    if _panel_confirm_blocked(e):
+                        msg = _tf_ok_panel_blocked_msg(trxid, e)
+                        report_action_result(self.settings, action_id, ok=False, error=msg)
+                        log.warning("TF sukses tapi panel blokir confirm %s: %s", txid, e)
                         continue
                     log.warning("panel approve setelah TF %s: %s", txid, e)
                     self._tf_retry_at[txid] = time.monotonic() + 180
@@ -539,8 +571,19 @@ class WithdrawPoller:
                 log.warning("auto-wd panel approve %s failed (TF mungkin sudah sukses): %s", txid, e)
                 if _already_off_pending(e):
                     report_awd_progress(self.settings, txid, "", clear=True, ok=True)
+                elif _panel_confirm_blocked(e):
+                    # TF sudah sukses; hak panel tidak cukup. Jangan loop "masih dicek".
+                    if pp_trx:
+                        self._tf_done.add(txid)
+                    report_awd_progress(
+                        self.settings,
+                        txid,
+                        _tf_ok_panel_blocked_msg(pp_trx, e),
+                        clear=True,
+                        ok=False,
+                    )
                 elif pp_trx:
-                    # Samakan format recovery timeout supaya worker cek TF lalu approve panel lagi.
+                    # Sementara: samakan format recovery supaya worker cek TF lalu approve lagi.
                     report_awd_progress(
                         self.settings,
                         txid,

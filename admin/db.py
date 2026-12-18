@@ -175,14 +175,18 @@ def _explain_tf_error(raw: str) -> str:
         return "Akun saldo toko belum dihubungkan."
     if "pin" in low and "password" in low:
         return "PIN atau password akun saldo belum diisi."
+    if "tf sukses" in low and ("process denied" in low or "double confirm" in low or "menolak confirm" in low):
+        return "Transfer sudah sukses. Panel menolak confirm (Need Double Confirm) — selesaiin manual di panel, jangan approve ulang."
+    if "process denied" in low or "need double confirm" in low or "double-confirm" in low:
+        return "Panel menolak confirm (Process denied / Need Double Confirm). Pakai akun yang punya hak, jangan approve ulang jika uang sudah terkirim."
     if "timeout menunggu hasil" in low:
         return "Transfer masih dicek. Tunggu hasilnya, jangan approve ulang."
     if "timed out" in low or "timeout" in low or "read operation" in low:
         return "Koneksi ke panel timeout. Cek status di panel; jangan approve ulang jika uang sudah terkirim."
     if "tidak ditemukan di pending" in low:
         return "Transaksi sudah tidak ada di antrian panel. Kemungkinan sudah diproses."
-    if "masih pending di panel" in low:
-        return "Panel menolak approve. Cek hak operator di panel."
+    if "masih pending di panel" in low or "cek hak" in low:
+        return "Panel menolak approve. Cek hak operator / double-confirm di panel."
     if "sudah terpakai" in low or "(46)" in low or "status=46" in low:
         return "Transfer ini sudah pernah dicoba dan gagal. Approve ulang tidak mengirim lagi."
     cleaned = re.sub(r"\d{6,}", lambda m: "…" + m.group(0)[-4:], text)

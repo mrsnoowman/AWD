@@ -682,10 +682,12 @@ class UGPanelClient:
             ),
         )
         ok = False
+        denied = ""
         try:
             data = r.json()
             ok = str(data.get("s") or "").lower() in {"success", "s", "ok"} or int(data.get("status") or 0) == 1
             if not ok and data.get("m"):
+                denied = str(data.get("m") or "").strip()
                 log.info("ug confirm response: %s", data)
         except Exception:
             data = {}
@@ -718,8 +720,17 @@ class UGPanelClient:
             payload = res.json()
         except Exception:
             payload = {}
-        if str(payload.get("s") or "").lower() not in {"success", "s", "ok"} and res.status_code >= 400:
-            raise PanelError(str(payload.get("m") or payload or res.text[:200] or "multi_confirm gagal"))
+        multi_ok = str(payload.get("s") or "").lower() in {"success", "s", "ok"}
+        if multi_ok:
+            return
+        multi_msg = str(payload.get("m") or "").strip()
+        if "process denied" in (denied or multi_msg).lower() or "double confirm" in (denied or multi_msg).lower():
+            raise PanelError(
+                f"Process denied / Need Double Confirm untuk trx {txid}. "
+                "Cek hak Confirm/Reject agen atau double-confirm."
+            )
+        if res.status_code >= 400:
+            raise PanelError(str(multi_msg or payload or res.text[:200] or "multi_confirm gagal"))
 
     def _reject(self, txid: str, raw: dict[str, Any], *, reason: str) -> None:
         if not self._csrf:
